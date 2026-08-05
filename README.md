@@ -1,6 +1,6 @@
 # Parth.AI — AI-Powered Website Security Dashboard 🛡️
 
-![Parth.AI Dashboard](<img width="1834" height="952" alt="Image" src="https://github.com/user-attachments/assets/86a6dba9-f579-4f9e-a603-f12758d7af6f" />)
+[Parth.AI Dashboard]<img width="1834" height="952" alt="Screenshot from 2026-08-05 15-35-01" src="https://github.com/user-attachments/assets/248ef282-db79-449b-aabd-1db96b7aba55" />
 Parth.AI is a high-performance, stateless web security dashboard built with FastAPI, React (Vite), and Google Gemini. It empowers developers and security engineers to passively scan domains for common security misconfigurations and instantly receive AI-generated remediation guidance.
 
 **Built with a "Secure-by-Design" Philosophy:**
