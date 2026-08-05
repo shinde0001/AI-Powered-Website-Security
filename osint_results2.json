@@ -1,0 +1,1 @@
+{"scan_id":"osint-acf49812","status":"scanning","target_url":"test@gmail.com","scan_scope":"Email OSINT (Hidden)","started_at":"2026-08-04T16:54:55.849261Z","completed_at":null,"duration_seconds":null,"total_findings":0,"security_score":100,"findings":[],"scanners_completed":[],"scanners_failed":[],"scanners_skipped":[]}

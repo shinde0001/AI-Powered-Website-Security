@@ -1,0 +1,31 @@
+/* Footer Styles */
+
+.app-footer {
+  margin-top: auto;
+  padding: var(--space-xl) 0;
+  border-top: 1px solid var(--border-subtle);
+  text-align: center;
+}
+
+.footer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.footer-text {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.footer-separator {
+  margin: 0 var(--space-sm);
+  color: var(--border-subtle);
+}
+
+.footer-disclaimer {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  opacity: 0.7;
+  font-style: italic;
+}

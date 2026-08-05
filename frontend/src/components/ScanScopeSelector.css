@@ -1,0 +1,96 @@
+/* Scan Scope Selector Styles */
+
+.scope-selector {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.scope-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-md) var(--space-xl);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  min-width: 150px;
+}
+
+.scope-pill:hover:not(:disabled) {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-glow);
+}
+
+.scope-pill:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.scope-active {
+  border-color: var(--accent-cyan);
+  background: rgba(6, 214, 160, 0.08);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-glow);
+}
+
+.scope-icon {
+  font-size: 1.3rem;
+}
+
+.scope-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.scope-desc {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.scope-active .scope-desc {
+  color: var(--accent-cyan);
+}
+
+@media (max-width: 768px) {
+  .scope-selector {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+  }
+  
+  .scope-pill {
+    min-width: 0;
+    flex: 1 1 100%;
+    padding: var(--space-md);
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .scope-icon {
+    margin-right: var(--space-md);
+  }
+
+  .scope-desc {
+    display: inline;
+    margin-left: auto;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .scope-desc {
+    display: none;
+  }
+}

@@ -1,0 +1,101 @@
+/* Disclaimer Popup Styles */
+
+.disclaimer-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: var(--space-lg);
+  backdrop-filter: blur(8px);
+}
+
+.disclaimer-modal {
+  max-width: 580px;
+  width: 100%;
+  padding: var(--space-2xl);
+  text-align: center;
+}
+
+.disclaimer-icon {
+  font-size: 3rem;
+  margin-bottom: var(--space-md);
+}
+
+.disclaimer-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: var(--space-lg);
+}
+
+.disclaimer-content p {
+  color: var(--text-secondary);
+  margin-bottom: var(--space-md);
+  font-size: 0.95rem;
+}
+
+.disclaimer-terms {
+  text-align: left;
+  margin: var(--space-lg) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.disclaimer-term {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+
+.term-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: rgba(6, 214, 160, 0.15);
+  color: var(--accent-cyan);
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.disclaimer-term p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.disclaimer-term strong {
+  color: var(--text-primary);
+}
+
+.disclaimer-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  justify-content: center;
+  margin: var(--space-xl) 0 var(--space-lg);
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.disclaimer-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+.disclaimer-btn {
+  width: 100%;
+  padding: var(--space-md) var(--space-xl);
+  font-size: 1rem;
+}

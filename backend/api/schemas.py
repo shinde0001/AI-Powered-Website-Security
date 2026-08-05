@@ -1,0 +1,134 @@
+"""Pydantic schemas for API request/response validation."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import Enum
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+
+# --- Enums ---
+
+class ScanScope(str, Enum):
+    """Scan depth levels."""
+    QUICK = "quick"
+    STANDARD = "standard"
+    DEEP = "deep"
+    OSINT = "Email OSINT (Hidden)"
+    PHONE_OSINT = "Phone OSINT (Hidden)"
+
+
+class ScanStatus(str, Enum):
+    """Scan lifecycle states."""
+    SCANNING = "scanning"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class SeverityLevel(str, Enum):
+    """Finding severity levels."""
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "info"
+
+
+# --- Request Schemas ---
+
+class ScanRequest(BaseModel):
+    """Request body for POST /api/scan."""
+    url: str = Field(..., min_length=1, max_length=2048, description="Target website URL")
+    scan_scope: ScanScope = Field(default=ScanScope.STANDARD, description="Scan depth")
+
+    @field_validator("url")
+    @classmethod
+    def strip_url(cls, v: str) -> str:
+        return v.strip()
+
+
+class SolutionRequest(BaseModel):
+    """Request body for POST /api/solution."""
+    finding: str
+    severity: str
+    category: str
+    location: str
+    description: str
+    potential_impact: str
+    recommended_fix: str
+    owasp_reference: str
+    cwe_id: str | None = None
+    raw_data: dict[str, Any] = Field(default_factory=dict)
+
+
+# --- Response Schemas ---
+
+class Finding(BaseModel):
+    """A single security finding from a scanner."""
+    scanner_name: str
+    severity: Literal["critical", "high", "medium", "low", "info"]
+    category: str
+    finding: str
+    affected_url: str
+    description: str
+    potential_impact: str
+    recommended_fix: str
+    owasp_reference: str
+    cwe_id: str | None = None
+    raw_data: dict[str, Any] = Field(default_factory=dict)
+
+
+class ScanResponse(BaseModel):
+    """Response for POST /api/scan."""
+    scan_id: str
+    status: ScanStatus
+    target_url: str
+    scan_scope: ScanScope
+    started_at: datetime
+
+
+class ScanResultsResponse(BaseModel):
+    """Response for GET /api/scan/{scan_id}/results."""
+    scan_id: str
+    status: ScanStatus
+    target_url: str
+    scan_scope: ScanScope
+    started_at: datetime
+    completed_at: datetime | None = None
+    duration_seconds: float | None = None
+    total_findings: int = 0
+    security_score: int = 100
+    findings: list[Finding] = Field(default_factory=list)
+    scanners_completed: list[str] = Field(default_factory=list)
+    scanners_failed: list[str] = Field(default_factory=list)
+    scanners_skipped: list[str] = Field(default_factory=list)
+
+
+class SolutionResponse(BaseModel):
+    """Response for POST /api/solution — AI-generated remediation."""
+    explanation: str
+    why_dangerous: str
+    impact: str
+    fix_steps: list[str]
+    best_practices: list[str]
+    references: list[str] = Field(default_factory=list)
+    disclaimer: str = (
+        "AI-generated recommendation — verify before applying to production. "
+        "Cross-reference with official documentation (OWASP, MDN, vendor docs)."
+    )
+
+
+class HealthResponse(BaseModel):
+    """Response for GET /api/health."""
+    status: str = "healthy"
+    version: str = "1.0.0"
+    scanners_available: int = 0
+    gemini_configured: bool = False
+
+
+class ErrorResponse(BaseModel):
+    """Generic error response — never exposes internal details."""
+    error: str
+    detail: str

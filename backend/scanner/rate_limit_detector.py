@@ -1,0 +1,40 @@
+import aiohttp
+import asyncio
+from typing import List
+from scanner.base import BaseScanner
+from api.schemas import Finding
+
+class RateLimitDetectorScanner(BaseScanner):
+    name = "Rate Limiting & Abuse Detector"
+    description = "Sends rapid requests to detect missing rate limits."
+
+    async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
+        findings = []
+        try:
+            async with aiohttp.ClientSession() as session:
+                async def fetch():
+                    try:
+                        async with session.get(url, headers={"User-Agent": "SecureScan/1.0"}, timeout=5) as response:
+                            return response.status
+                    except Exception:
+                        return 0
+
+                tasks = [fetch() for _ in range(15)]
+                results = await asyncio.gather(*tasks)
+                
+                if all(status in [200, 301, 302, 307, 308] for status in results if status != 0):
+                    findings.append(self._make_finding(
+                        severity="low",
+                        category="A04:2021 - Insecure Design",
+                        finding="Potential Missing Rate Limiting",
+                        affected_url=url,
+                        description="The server successfully processed 15 rapid concurrent requests without returning a 429 (Too Many Requests) status.",
+                        potential_impact="Without rate limiting, the application is vulnerable to brute force attacks, credential stuffing, and DoS attacks.",
+                        recommended_fix="Implement rate limiting (e.g., using a WAF, Nginx limit_req, or application-level throttling).",
+                        owasp_reference="A04:2021 - Insecure Design",
+                        cwe_id="CWE-799",
+                        raw_data={"requests_sent": 15, "responses": results}
+                    ))
+        except Exception:
+            pass
+        return findings

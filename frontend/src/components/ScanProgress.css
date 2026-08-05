@@ -1,0 +1,47 @@
+.scan-progress-box {
+  padding: var(--space-xl);
+  margin-top: var(--space-2xl);
+  text-align: left;
+  border-color: var(--accent-cyan);
+  box-shadow: var(--shadow-glow);
+}
+
+.scan-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-md);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: var(--space-md);
+}
+
+.scan-progress-header h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  font-size: 1.2rem;
+  color: var(--text-primary);
+}
+
+.scan-timer {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.scan-progress-details p {
+  margin-bottom: var(--space-sm);
+  color: var(--text-secondary);
+}
+
+.scan-progress-details strong {
+  color: var(--text-primary);
+}
+
+.scan-status-text {
+  margin-top: var(--space-lg);
+  font-style: italic;
+  color: var(--accent-blue) !important;
+  animation: pulse-glow 2s infinite;
+}

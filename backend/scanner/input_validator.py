@@ -1,0 +1,70 @@
+import aiohttp
+from bs4 import BeautifulSoup
+from typing import List
+from scanner.base import BaseScanner
+from api.schemas import Finding
+from utils.crawler import WebCrawler
+
+class InputValidatorScanner(BaseScanner):
+    name = "Input Validation & Form Analyzer"
+    description = "Analyzes HTML forms for secure configurations across multiple pages."
+
+    async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
+        findings = []
+        
+        # Crawl up to 5 internal pages to look for forms
+        crawler = WebCrawler(max_urls=5, timeout=10)
+        pages_to_scan = await crawler.crawl(url)
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                for page_url in pages_to_scan:
+                    try:
+                        async with session.get(page_url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+                            if response.status != 200:
+                                continue
+                            
+                            text = await response.text()
+                            soup = BeautifulSoup(text, 'lxml')
+                            
+                            forms = soup.find_all('form')
+                            for form in forms:
+                                method = form.get('method', 'get').lower()
+                                
+                                # 1. Forms sending data over GET (if they have password fields)
+                                passwords = form.find_all('input', type='password')
+                                if passwords and method == 'get':
+                                    findings.append(self._make_finding(
+                                        severity="high",
+                                        category="A03:2021 - Injection",
+                                        finding="Password Field Submitted via GET",
+                                        affected_url=page_url,
+                                        description="A form contains a password field but uses the GET method. This means passwords will be visible in the URL and stored in browser history.",
+                                        potential_impact="Credentials can be leaked via browser history, proxy logs, or shoulder surfing.",
+                                        recommended_fix="Change the form method to POST.",
+                                        owasp_reference="A03:2021",
+                                        cwe_id="CWE-598"
+                                    ))
+                                    
+                                # 2. Missing maxlength attribute on text inputs
+                                text_inputs = form.find_all('input', type=['text', 'email', 'search', 'password'])
+                                for t_input in text_inputs:
+                                    if not t_input.get('maxlength'):
+                                        findings.append(self._make_finding(
+                                            severity="low",
+                                            category="A03:2021 - Injection",
+                                            finding="Missing maxlength Attribute on Form Input",
+                                            affected_url=page_url,
+                                            description=f"Input field '{t_input.get('name', 'unknown')}' does not restrict maximum length.",
+                                            potential_impact="May allow buffer overflow or denial of service via oversized payloads.",
+                                            recommended_fix="Add appropriate maxlength constraints to all text input fields.",
+                                            owasp_reference="A03:2021",
+                                            cwe_id="CWE-119"
+                                        ))
+                                        break # One finding per form is enough
+                    except Exception:
+                        continue # Skip to next page on error
+        except Exception:
+            pass
+            
+        return findings
