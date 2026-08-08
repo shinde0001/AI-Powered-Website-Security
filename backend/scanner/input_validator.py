@@ -43,7 +43,10 @@ class InputValidatorScanner(BaseScanner):
                                         potential_impact="Credentials can be leaked via browser history, proxy logs, or shoulder surfing.",
                                         recommended_fix="Change the form method to POST.",
                                         owasp_reference="A03:2021",
-                                        cwe_id="CWE-598"
+                                        cwe_id="CWE-598",
+                                        evidence=f"URL: {page_url}\nResult: Found <form> with method='get' containing <input type='password'>",
+                                        confidence="High",
+                                        status="Confirmed"
                                     ))
                                     
                                 # 2. Missing maxlength attribute on text inputs
@@ -51,15 +54,18 @@ class InputValidatorScanner(BaseScanner):
                                 for t_input in text_inputs:
                                     if not t_input.get('maxlength'):
                                         findings.append(self._make_finding(
-                                            severity="low",
-                                            category="A03:2021 - Injection",
+                                            severity="info",
+                                            category="Input Validation / Security Hardening",
                                             finding="Missing maxlength Attribute on Form Input",
                                             affected_url=page_url,
                                             description=f"Input field '{t_input.get('name', 'unknown')}' does not restrict maximum length.",
                                             potential_impact="May allow buffer overflow or denial of service via oversized payloads.",
                                             recommended_fix="Add appropriate maxlength constraints to all text input fields.",
                                             owasp_reference="A03:2021",
-                                            cwe_id="CWE-119"
+                                            cwe_id="CWE-119",
+                                            evidence=f"URL: {page_url}\nInput Field: {t_input.get('name', 'unknown')}\nResult: No maxlength attribute found on text/email/search input",
+                                            confidence="High",
+                                            status="Informational"
                                         ))
                                         break # One finding per form is enough
                     except Exception:

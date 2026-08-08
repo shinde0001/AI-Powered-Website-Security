@@ -80,7 +80,8 @@ class WHOISAnalyzerScanner(BaseScanner):
                             potential_impact="None. The domain is actively maintained.",
                             recommended_fix="Keep domain contact information private to prevent social engineering.",
                             owasp_reference="Information Gathering",
-                            cwe_id=None
+                            cwe_id=None,
+                            status="Informational"
                         ))
                         
         except Exception:

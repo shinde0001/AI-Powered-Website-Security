@@ -2,13 +2,20 @@
  * API client — all backend communication goes through here.
  */
 
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
 /**
  * Start a new security scan.
  */
 export async function startScan(url, scanScope = 'standard') {
-  const res = await fetch(`${API_BASE}/scan`, {
+  let endpoint = '/scan';
+  if (url.includes('@') && !url.toLowerCase().startsWith('http')) {
+    endpoint = '/scan/email';
+  } else if (url.startsWith('+')) {
+    endpoint = '/scan/phone';
+  }
+
+  const res = await fetch(`${API_BASE}${endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url, scan_scope: scanScope }),
@@ -43,18 +50,7 @@ export async function getSolution(finding) {
   const res = await fetch(`${API_BASE}/solution`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      finding: finding.finding,
-      severity: finding.severity,
-      category: finding.category,
-      location: finding.affected_url,
-      description: finding.description,
-      potential_impact: finding.potential_impact,
-      recommended_fix: finding.recommended_fix,
-      owasp_reference: finding.owasp_reference,
-      cwe_id: finding.cwe_id,
-      raw_data: finding.raw_data,
-    }),
+    body: JSON.stringify(finding),
   });
 
   if (!res.ok) {

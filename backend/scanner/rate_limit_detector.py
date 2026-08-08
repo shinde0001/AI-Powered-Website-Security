@@ -24,7 +24,7 @@ class RateLimitDetectorScanner(BaseScanner):
                 
                 if all(status in [200, 301, 302, 307, 308] for status in results if status != 0):
                     findings.append(self._make_finding(
-                        severity="low",
+                        severity="info",
                         category="A04:2021 - Insecure Design",
                         finding="Potential Missing Rate Limiting",
                         affected_url=url,
@@ -33,6 +33,8 @@ class RateLimitDetectorScanner(BaseScanner):
                         recommended_fix="Implement rate limiting (e.g., using a WAF, Nginx limit_req, or application-level throttling).",
                         owasp_reference="A04:2021 - Insecure Design",
                         cwe_id="CWE-799",
+                        evidence=f"URL: {url}\nRequests Sent: 15\nStatus Codes: {results}\nResult: No 429 Too Many Requests observed",
+                        confidence="Low",
                         raw_data={"requests_sent": 15, "responses": results}
                     ))
         except Exception:

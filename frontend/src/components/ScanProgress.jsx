@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { getScanResults } from '../services/api';
 
 export default function ScanProgress({ scanId, targetUrl, scope, onComplete }) {
   const [status, setStatus] = useState('scanning');
@@ -9,25 +10,32 @@ export default function ScanProgress({ scanId, targetUrl, scope, onComplete }) {
     return () => clearInterval(timer);
   }, []);
 
+  const [error, setError] = useState(null);
+  const errorCount = useRef(0);
+
   useEffect(() => {
+    if (error) return;
+    
     let poller = setInterval(async () => {
       try {
-        const res = await fetch(`http://localhost:8000/api/scan/${scanId}/results`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.status === 'completed' || data.status === 'failed') {
-            setStatus(data.status);
-            clearInterval(poller);
-            onComplete(data);
-          }
+        const data = await getScanResults(scanId);
+        errorCount.current = 0;
+        if (data.status === 'completed' || data.status === 'failed') {
+          setStatus(data.status);
+          clearInterval(poller);
+          onComplete(data);
         }
       } catch (err) {
-        // Just keep polling
+        errorCount.current += 1;
+        if (errorCount.current > 3) {
+          clearInterval(poller);
+          setError("Failed to fetch scan progress after multiple attempts.");
+        }
       }
     }, 2000); // poll every 2 seconds
 
     return () => clearInterval(poller);
-  }, [scanId, onComplete]);
+  }, [scanId, onComplete, error]);
 
   return (
     <div className="scan-progress-box glass">
@@ -41,7 +49,11 @@ export default function ScanProgress({ scanId, targetUrl, scope, onComplete }) {
       <div className="scan-progress-details">
         <p><strong>Target:</strong> {targetUrl}</p>
         <p><strong>Scope:</strong> {scope}</p>
-        <p className="scan-status-text">Analyzing headers, configurations, and vulnerabilities...</p>
+        {error ? (
+          <p className="scan-status-text" style={{ color: 'red' }}>{error}</p>
+        ) : (
+          <p className="scan-status-text">Analyzing headers, configurations, and vulnerabilities...</p>
+        )}
       </div>
     </div>
   );

@@ -122,3 +122,59 @@
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 240, 255, 0.2);
 }
+
+.scan-summary-section {
+  padding: var(--space-xl);
+  margin-bottom: var(--space-xl);
+  border-radius: var(--radius-xl);
+}
+
+.scan-summary-section h3 {
+  font-size: 1.5rem;
+  margin-bottom: var(--space-md);
+  color: var(--text-primary);
+}
+
+.summary-lists {
+  display: flex;
+  gap: var(--space-xl);
+  flex-wrap: wrap;
+}
+
+.summary-list {
+  flex: 1;
+  min-width: 250px;
+  background: rgba(0, 0, 0, 0.2);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.summary-list h4 {
+  font-size: 1.1rem;
+  margin-bottom: var(--space-xs);
+}
+
+.summary-text {
+  font-size: 0.9rem;
+  margin-bottom: var(--space-sm);
+}
+
+.summary-list ul {
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.summary-list li {
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.summary-list li:last-child {
+  border-bottom: none;
+}

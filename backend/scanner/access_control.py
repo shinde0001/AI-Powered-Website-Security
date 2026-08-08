@@ -22,7 +22,7 @@ class AccessControlScanner(BaseScanner):
                             text = (await response.text()).lower()
                             if any(x in text for x in ["login", "username", "password", "sign in"]):
                                 findings.append(self._make_finding(
-                                    severity="medium",
+                                    severity="info",
                                     category="A01:2021 - Broken Access Control",
                                     finding="Exposed Admin Panel",
                                     affected_url=target_url,
@@ -31,6 +31,9 @@ class AccessControlScanner(BaseScanner):
                                     recommended_fix="Restrict access to admin panels by IP address, require VPN access, or use strong MFA.",
                                     owasp_reference="A01:2021 - Broken Access Control",
                                     cwe_id="CWE-285",
+                                    evidence=f"URL: {target_url}\nStatus: 200\nResult: Found login form indicating admin panel",
+                                    confidence="High",
+                                    status="Informational",
                                     raw_data={"path": path}
                                 ))
             except Exception:

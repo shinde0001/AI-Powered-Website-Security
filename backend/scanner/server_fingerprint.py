@@ -57,7 +57,8 @@ class ServerFingerprintScanner(BaseScanner):
                                 potential_impact="Helps attackers easily identify vulnerable software versions.",
                                 recommended_fix="Configure the web server to hide its version information (e.g., ServerTokens Prod in Apache).",
                                 owasp_reference="A05:2021 - Security Misconfiguration",
-                                cwe_id="CWE-200"
+                                cwe_id="CWE-200",
+                                status="Informational"
                             ))
                     
                     if powered_by:
@@ -70,7 +71,8 @@ class ServerFingerprintScanner(BaseScanner):
                             potential_impact="Helps attackers tailor exploits to specific frameworks (e.g., PHP, Express, ASP.NET).",
                             recommended_fix="Remove the X-Powered-By header in the framework or reverse proxy configuration.",
                             owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-200"
+                            cwe_id="CWE-200",
+                            status="Informational"
                         ))
         except Exception:
             pass

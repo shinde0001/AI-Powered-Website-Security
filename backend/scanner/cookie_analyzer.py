@@ -30,6 +30,9 @@ class CookieAnalyzerScanner(BaseScanner):
                                 recommended_fix="Ensure all sensitive cookies are set with both 'Secure' and 'HttpOnly' attributes.",
                                 owasp_reference="A05:2021 - Security Misconfiguration",
                                 cwe_id="CWE-614",
+                                evidence=f"Cookie: {cookie_name}\nSecure: {bool(cookie.get('secure'))}\nHttpOnly: {bool(cookie.get('httponly'))}\nSet-Cookie Header: {response.headers.getall('Set-Cookie', [])}",
+                                confidence="Medium",
+                                status="Potential",
                                 raw_data={"cookie_name": cookie_name, "issues": issues}
                             ))
         except Exception:

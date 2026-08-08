@@ -34,7 +34,8 @@ class CMSDetectorScanner(BaseScanner):
                             potential_impact="Attackers can use this information to search for known vulnerabilities in this specific technology version.",
                             recommended_fix="Disable the X-Powered-By header in your web server or application framework settings.",
                             owasp_reference="A05:2021",
-                            cwe_id="CWE-200"
+                            cwe_id="CWE-200",
+                            status="Informational"
                         ))
 
                     server_header = headers.get('Server')
@@ -84,7 +85,8 @@ class CMSDetectorScanner(BaseScanner):
                             potential_impact="Information disclosure. Attackers can map out the architecture to plan targeted attacks.",
                             recommended_fix="Mask or obfuscate server software versions where possible.",
                             owasp_reference="Information Gathering",
-                            cwe_id=None
+                            cwe_id=None,
+                            status="Informational"
                         ))
 
         except Exception:

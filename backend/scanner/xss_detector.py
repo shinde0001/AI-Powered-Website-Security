@@ -24,7 +24,7 @@ class XSSDetectorScanner(BaseScanner):
                     
                     if probe in text:
                         findings.append(self._make_finding(
-                            severity="high",
+                            severity="medium",
                             category="A03:2021 - Injection",
                             finding="Reflected Input (Potential XSS)",
                             affected_url=test_url,
@@ -33,6 +33,9 @@ class XSSDetectorScanner(BaseScanner):
                             recommended_fix="Apply context-aware output encoding to all user-supplied data before rendering it in HTML.",
                             owasp_reference="A03:2021 - Injection",
                             cwe_id="CWE-79",
+                            evidence=f"URL: {test_url}\nProbe: {probe}\nResult: Probe string reflected in HTTP response",
+                            confidence="Medium",
+                            status="Potential",
                             raw_data={"reflected_probe": probe}
                         ))
         except Exception:

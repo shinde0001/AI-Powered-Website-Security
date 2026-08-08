@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import './components/DisclaimerPopup.css';
 import './components/Header.css';
@@ -33,6 +33,11 @@ function App() {
     if (accepted === 'true') {
       setDisclaimerAccepted(true);
     }
+    const savedScanId = sessionStorage.getItem('active_scan_id');
+    if (savedScanId) {
+      setActiveScanId(savedScanId);
+      setScanning(true);
+    }
   }, []);
 
   const handleDisclaimerAccept = () => {
@@ -49,17 +54,19 @@ function App() {
     try {
       const result = await startScan(url, scanScope);
       setActiveScanId(result.scan_id);
+      sessionStorage.setItem('active_scan_id', result.scan_id);
     } catch (err) {
       setError(err.message);
       setScanning(false);
     }
   };
 
-  const handleScanComplete = (results) => {
+  const handleScanComplete = useCallback((results) => {
     setScanning(false);
     setActiveScanId(null);
+    sessionStorage.removeItem('active_scan_id');
     setScanResult(results);
-  };
+  }, []);
 
   if (!disclaimerAccepted) {
     return <DisclaimerPopup onAccept={handleDisclaimerAccept} />;

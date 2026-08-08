@@ -35,7 +35,9 @@ class EmailSecurityScanner(BaseScanner):
                             potential_impact="Attackers can spoof emails appearing to come from this domain.",
                             recommended_fix="Update SPF record to include '-all' (fail) or '~all' (softfail).",
                             owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-358"
+                            cwe_id="CWE-358",
+                            evidence=f"Domain: {base_domain}\nRecord checked: TXT\nResult: Found weak SPF record: {txt}",
+                            confidence="High"
                         ))
                     break
         except Exception:
@@ -43,7 +45,7 @@ class EmailSecurityScanner(BaseScanner):
             
         if not has_spf:
             findings.append(self._make_finding(
-                severity="medium",
+                severity="info",
                 category="A05:2021 - Security Misconfiguration",
                 finding="Missing SPF Record",
                 affected_url=base_domain,
@@ -51,7 +53,9 @@ class EmailSecurityScanner(BaseScanner):
                 potential_impact="Attackers can easily spoof emails from this domain, damaging brand reputation and enabling phishing.",
                 recommended_fix="Publish an SPF TXT record listing all authorized email servers.",
                 owasp_reference="A05:2021 - Security Misconfiguration",
-                cwe_id="CWE-358"
+                cwe_id="CWE-358",
+                evidence=f"Domain: {base_domain}\nRecord checked: TXT\nResult: No SPF record starting with v=spf1 found",
+                confidence="High"
             ))
 
         # Check DMARC
@@ -73,7 +77,9 @@ class EmailSecurityScanner(BaseScanner):
                             potential_impact="Spoofed emails will not be rejected or quarantined by receivers.",
                             recommended_fix="Gradually move DMARC policy from 'none' to 'quarantine' or 'reject'.",
                             owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-358"
+                            cwe_id="CWE-358",
+                            evidence=f"Domain: {dmarc_domain}\nRecord checked: TXT\nResult: Found DMARC with p=none: {txt}",
+                            confidence="High"
                         ))
                     break
         except Exception:
@@ -81,7 +87,7 @@ class EmailSecurityScanner(BaseScanner):
             
         if not has_dmarc:
             findings.append(self._make_finding(
-                severity="medium",
+                severity="info",
                 category="A05:2021 - Security Misconfiguration",
                 finding="Missing DMARC Record",
                 affected_url=base_domain,
@@ -89,7 +95,9 @@ class EmailSecurityScanner(BaseScanner):
                 potential_impact="Without DMARC, it is harder to prevent email spoofing and phishing attacks.",
                 recommended_fix="Publish a DMARC record to enforce SPF and DKIM policies.",
                 owasp_reference="A05:2021 - Security Misconfiguration",
-                cwe_id="CWE-358"
+                cwe_id="CWE-358",
+                evidence=f"Domain: {dmarc_domain}\nRecord checked: TXT\nResult: No DMARC record starting with v=DMARC1 found",
+                confidence="High"
             ))
 
         return findings

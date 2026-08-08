@@ -26,7 +26,7 @@ class RobotsSitemapScanner(BaseScanner):
                         
                         if sensitive_disallows:
                             findings.append(self._make_finding(
-                                severity="low",
+                                severity="info",
                                 category="A05:2021 - Security Misconfiguration",
                                 finding="Sensitive Paths in robots.txt",
                                 affected_url=f"{base_url}/robots.txt",
@@ -34,7 +34,10 @@ class RobotsSitemapScanner(BaseScanner):
                                 potential_impact="Attackers often read robots.txt to discover hidden administrative interfaces or unauthenticated APIs.",
                                 recommended_fix="Do not rely on robots.txt to hide sensitive endpoints. Use strong authentication instead.",
                                 owasp_reference="A05:2021 - Security Misconfiguration",
-                                cwe_id="CWE-200"
+                                cwe_id="CWE-200",
+                                evidence=f"URL: {base_url}/robots.txt\nStatus: 200\nResult: Found Sensitive Disallow Paths:\n{chr(10).join(sensitive_disallows[:5])}",
+                                confidence="High",
+                                status="Informational"
                             ))
         except Exception:
             pass

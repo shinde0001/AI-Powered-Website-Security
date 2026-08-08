@@ -37,6 +37,9 @@ class BaseScanner(ABC):
         recommended_fix: str,
         owasp_reference: str,
         cwe_id: str | None = None,
+        evidence: str = "",
+        confidence: str = "High",
+        status: str = "Needs Verification",
         raw_data: dict[str, Any] | None = None,
     ) -> Finding:
         """Helper to create a Finding with scanner name pre-filled."""
@@ -51,5 +54,8 @@ class BaseScanner(ABC):
             recommended_fix=recommended_fix,
             owasp_reference=owasp_reference,
             cwe_id=cwe_id,
+            evidence=evidence,
+            confidence=confidence,
+            status=status,
             raw_data=raw_data or {},
         )

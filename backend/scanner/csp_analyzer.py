@@ -16,7 +16,7 @@ class CSPAnalyzerScanner(BaseScanner):
                     
                     if not csp:
                         findings.append(self._make_finding(
-                            severity="medium",
+                            severity="low",
                             category="A05:2021 - Security Misconfiguration",
                             finding="Missing Content Security Policy (CSP)",
                             affected_url=url,
@@ -24,11 +24,14 @@ class CSPAnalyzerScanner(BaseScanner):
                             potential_impact="Increases the likelihood and impact of Cross-Site Scripting (XSS) attacks.",
                             recommended_fix="Implement a strict Content Security Policy.",
                             owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-116"
+                            cwe_id="CWE-116",
+                            evidence=f"URL: {url}\nStatus: {response.status}\nContent-Security-Policy: Not Present",
+                            confidence="High",
+                            status="Confirmed"
                         ))
                     elif "unsafe-inline" in csp or "unsafe-eval" in csp:
                         findings.append(self._make_finding(
-                            severity="medium",
+                            severity="low",
                             category="A05:2021 - Security Misconfiguration",
                             finding="Weak Content Security Policy (CSP)",
                             affected_url=url,
@@ -37,6 +40,9 @@ class CSPAnalyzerScanner(BaseScanner):
                             recommended_fix="Remove 'unsafe-inline' and 'unsafe-eval' from the CSP if possible.",
                             owasp_reference="A05:2021 - Security Misconfiguration",
                             cwe_id="CWE-116",
+                            evidence=f"URL: {url}\nStatus: {response.status}\nHeader checked: Content-Security-Policy\nResult: Found unsafe-inline or unsafe-eval\nPolicy: {csp}",
+                            confidence="High",
+                            status="Confirmed",
                             raw_data={"csp_header": csp}
                         ))
         except Exception:

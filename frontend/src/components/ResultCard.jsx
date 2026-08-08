@@ -11,9 +11,18 @@ export default function ResultCard({ finding, onSolve }) {
       <div className="finding-meta">
         <span className="finding-category">{finding.category}</span>
         {finding.cwe_id && <span className="finding-cwe">{finding.cwe_id}</span>}
+        {finding.confidence && <span className="finding-confidence">Confidence: {finding.confidence}</span>}
+        {finding.status && <span className={`finding-status status-${finding.status.toLowerCase().replace(/\s+/g, '-')}`}>{finding.status}</span>}
       </div>
       
       <p className="finding-desc">{finding.description}</p>
+      
+      {finding.evidence && (
+        <div className="finding-evidence">
+          <strong>Evidence:</strong>
+          <pre>{finding.evidence}</pre>
+        </div>
+      )}
       
       <div className="result-card-footer">
         <button className="btn btn-secondary btn-solve" onClick={() => onSolve(finding)}>

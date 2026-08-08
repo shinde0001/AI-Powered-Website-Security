@@ -13,7 +13,6 @@ from api.schemas import (
     ScanResponse,
     ScanResultsResponse,
     ScanStatus,
-    SolutionRequest,
     SolutionResponse,
     Finding,
 )
@@ -21,13 +20,56 @@ from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import ScanOrchestrator
 from ai.gemini import get_remediation_guidance
+from config import GEMINI_API_KEY, SCORE_PENALTY_CRITICAL, SCORE_PENALTY_HIGH, SCORE_PENALTY_MEDIUM, SCORE_PENALTY_LOW, SCORE_PENALTY_INFO
 
 router = APIRouter(prefix="/api")
 
 # In-memory scan store (zero persistence by design)
 _active_scans: dict[str, ScanResultsResponse] = {}
 
+def calculate_security_score(findings: list[Finding]) -> tuple[int, list[dict]]:
+    score = 100
+    breakdown_map = {}
+    
+    for f in findings:
+        status_label = f.status
+        if f.severity == "info":
+            status_label = "Informational"
+            
+        penalty = 0
+        if f.severity == "critical": penalty = SCORE_PENALTY_CRITICAL
+        elif f.severity == "high": penalty = SCORE_PENALTY_HIGH
+        elif f.severity == "medium": penalty = SCORE_PENALTY_MEDIUM
+        elif f.severity == "low": penalty = SCORE_PENALTY_LOW
+        elif f.severity == "info": penalty = SCORE_PENALTY_INFO
+        
+        # Reduced penalty for Needs Verification / Potential
+        if status_label in ["Needs Verification", "Potential"]:
+            penalty = max(1, penalty // 2) if penalty > 0 else 0
+            
+        if status_label == "Informational" or status_label == "Pass":
+            penalty = 0
+            
+        key = f"{status_label} {f.severity.capitalize()}" if status_label not in ["Informational", "Pass"] else status_label
+        
+        if penalty > 0 or status_label == "Informational":
+            if key not in breakdown_map:
+                breakdown_map[key] = {"label": key, "count": 0, "penalty_per_item": penalty, "total_penalty": 0}
+            breakdown_map[key]["count"] += 1
+            breakdown_map[key]["total_penalty"] -= penalty
+            score -= penalty
+            
+    breakdown_list = list(breakdown_map.values())
+    return max(0, score), breakdown_list
 
+def cleanup_old_scans():
+    now = datetime.now(timezone.utc)
+    expired_keys = [
+        k for k, v in _active_scans.items()
+        if (now - v.started_at).total_seconds() > 3600
+    ]
+    for k in expired_keys:
+        del _active_scans[k]
 
 async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     scan = _active_scans.get(scan_id)
@@ -49,103 +91,106 @@ async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     scan.scanners_completed = orchestrator.completed
     scan.scanners_failed = orchestrator.failed
     scan.scanners_skipped = orchestrator.skipped
-    
-    # Calculate security score
-    score = 100
-    for f in orchestrator.findings:
-        if f.severity == "critical": score -= 20
-        elif f.severity == "high": score -= 10
-        elif f.severity == "medium": score -= 5
-        elif f.severity == "low": score -= 2
-    scan.security_score = max(0, score)
+    score, breakdown = calculate_security_score(orchestrator.findings)
+    scan.security_score = score
+    scan.score_breakdown = breakdown
 
+
+@router.post("/scan/email", response_model=ScanResponse)
+@limiter.limit("5/minute")
+async def start_email_osint(request: Request, body: ScanRequest, background_tasks: BackgroundTasks):
+    """Start an email OSINT scan."""
+    cleanup_old_scans()
+    scan_id = "osint-" + str(uuid.uuid4())[:8]
+    now = datetime.now(timezone.utc)
+    
+    scan_result = ScanResultsResponse(
+        scan_id=scan_id,
+        status=ScanStatus.SCANNING,
+        target_url=body.url.strip(),
+        scan_scope="Email OSINT (Hidden)",
+        started_at=now,
+    )
+    _active_scans[scan_id] = scan_result
+    
+    from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
+    
+    async def run_email_osint_task(s_id: str, email: str):
+        scan = _active_scans.get(s_id)
+        if not scan: return
+        
+        orchestrator = EmailOSINTOrchestrator(email)
+        result = await orchestrator.run_scan()
+        
+        scan.status = ScanStatus.COMPLETED
+        scan.completed_at = result.completed_at
+        scan.duration_seconds = result.duration_seconds
+        scan.findings = result.findings
+        scan.total_findings = result.total_findings
+        scan.security_score = result.security_score
+        scan.score_breakdown = getattr(result, 'score_breakdown', {})
+        scan.scanners_completed = result.scanners_completed
+        
+    background_tasks.add_task(run_email_osint_task, scan_id, body.url.strip())
+    
+    return ScanResponse(
+        scan_id=scan_id,
+        status=ScanStatus.SCANNING,
+        target_url=body.url.strip(),
+        scan_scope="Email OSINT (Hidden)",
+        started_at=now,
+    )
+
+@router.post("/scan/phone", response_model=ScanResponse)
+@limiter.limit("5/minute")
+async def start_phone_osint(request: Request, body: ScanRequest, background_tasks: BackgroundTasks):
+    """Start a phone OSINT scan."""
+    cleanup_old_scans()
+    scan_id = "osint-ph-" + str(uuid.uuid4())[:8]
+    now = datetime.now(timezone.utc)
+    
+    scan_result = ScanResultsResponse(
+        scan_id=scan_id,
+        status=ScanStatus.SCANNING,
+        target_url=body.url.strip(),
+        scan_scope="Phone OSINT (Hidden)",
+        started_at=now,
+    )
+    _active_scans[scan_id] = scan_result
+    
+    from scanner.phone_osint_orchestrator import PhoneOSINTOrchestrator
+    
+    async def run_phone_osint_task(s_id: str, phone: str):
+        scan = _active_scans.get(s_id)
+        if not scan: return
+        
+        orchestrator = PhoneOSINTOrchestrator(phone)
+        result = await orchestrator.run_scan()
+        
+        scan.status = ScanStatus.COMPLETED
+        scan.completed_at = result.completed_at
+        scan.duration_seconds = result.duration_seconds
+        scan.findings = result.findings
+        scan.total_findings = result.total_findings
+        scan.security_score = result.security_score
+        scan.score_breakdown = getattr(result, 'score_breakdown', {})
+        scan.scanners_completed = result.scanners_completed
+        
+    background_tasks.add_task(run_phone_osint_task, scan_id, body.url.strip())
+    
+    return ScanResponse(
+        scan_id=scan_id,
+        status=ScanStatus.SCANNING,
+        target_url=body.url.strip(),
+        scan_scope="Phone OSINT (Hidden)",
+        started_at=now,
+    )
 
 @router.post("/scan", response_model=ScanResponse)
 @limiter.limit("5/minute")
 async def start_scan(request: Request, body: ScanRequest, background_tasks: BackgroundTasks):
     """Start a new security scan on the target URL."""
-    # Hidden Easter Egg: Email OSINT
-    if "@" in body.url and not body.url.startswith(("http://", "https://")):
-        scan_id = "osint-" + str(uuid.uuid4())[:8]
-        now = datetime.now(timezone.utc)
-        
-        scan_result = ScanResultsResponse(
-            scan_id=scan_id,
-            status=ScanStatus.SCANNING,
-            target_url=body.url.strip(),
-            scan_scope="Email OSINT (Hidden)",
-            started_at=now,
-        )
-        _active_scans[scan_id] = scan_result
-        
-        from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
-        
-        async def run_email_osint_task(s_id: str, email: str):
-            scan = _active_scans.get(s_id)
-            if not scan: return
-            
-            orchestrator = EmailOSINTOrchestrator(email)
-            result = await orchestrator.run_scan()
-            
-            # Update the in-memory scan object with the orchestrator result
-            scan.status = ScanStatus.COMPLETED
-            scan.completed_at = result.completed_at
-            scan.duration_seconds = result.duration_seconds
-            scan.findings = result.findings
-            scan.total_findings = result.total_findings
-            scan.security_score = result.security_score
-            scan.scanners_completed = result.scanners_completed
-            
-        background_tasks.add_task(run_email_osint_task, scan_id, body.url.strip())
-        
-        return ScanResponse(
-            scan_id=scan_id,
-            status=ScanStatus.SCANNING,
-            target_url=body.url.strip(),
-            scan_scope="Email OSINT (Hidden)",
-            started_at=now,
-        )
-        
-    # Hidden Easter Egg: Phone Number OSINT
-    if body.url.startswith("+") and body.url[1:].isdigit():
-        scan_id = "osint-ph-" + str(uuid.uuid4())[:8]
-        now = datetime.now(timezone.utc)
-        
-        scan_result = ScanResultsResponse(
-            scan_id=scan_id,
-            status=ScanStatus.SCANNING,
-            target_url=body.url.strip(),
-            scan_scope="Phone OSINT (Hidden)",
-            started_at=now,
-        )
-        _active_scans[scan_id] = scan_result
-        
-        from scanner.phone_osint_orchestrator import PhoneOSINTOrchestrator
-        
-        async def run_phone_osint_task(s_id: str, phone: str):
-            scan = _active_scans.get(s_id)
-            if not scan: return
-            
-            orchestrator = PhoneOSINTOrchestrator(phone)
-            result = await orchestrator.run_scan()
-            
-            scan.status = ScanStatus.COMPLETED
-            scan.completed_at = result.completed_at
-            scan.duration_seconds = result.duration_seconds
-            scan.findings = result.findings
-            scan.total_findings = result.total_findings
-            scan.security_score = result.security_score
-            scan.scanners_completed = result.scanners_completed
-            
-        background_tasks.add_task(run_phone_osint_task, scan_id, body.url.strip())
-        
-        return ScanResponse(
-            scan_id=scan_id,
-            status=ScanStatus.SCANNING,
-            target_url=body.url.strip(),
-            scan_scope="Phone OSINT (Hidden)",
-            started_at=now,
-        )
+    cleanup_old_scans()
 
     try:
         validated_url = validate_url(body.url)
@@ -203,24 +248,9 @@ async def get_scan_results(scan_id: str):
 
 @router.post("/solution", response_model=SolutionResponse)
 @limiter.limit("10/minute")
-async def get_solution(request: Request, body: SolutionRequest):
+async def get_solution(request: Request, body: Finding):
     """Get AI-generated remediation for a specific finding."""
-    # Convert SolutionRequest back to a Finding for the prompt
-    finding = Finding(
-        scanner_name="AI Remediation Request",
-        severity=body.severity,
-        category=body.category,
-        finding=body.finding,
-        affected_url=body.location,
-        description=body.description,
-        potential_impact=body.potential_impact,
-        recommended_fix=body.recommended_fix,
-        owasp_reference=body.owasp_reference,
-        cwe_id=body.cwe_id,
-        raw_data={}
-    )
-    
-    return await get_remediation_guidance(finding)
+    return await get_remediation_guidance(body)
 
 
 @router.get("/health", response_model=HealthResponse)

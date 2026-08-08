@@ -49,19 +49,25 @@ class WAFDetectorScanner(BaseScanner):
                             potential_impact="Indicates an active security perimeter. Attackers will need to bypass the WAF before reaching the origin server.",
                             recommended_fix="Ensure the origin server IP is hidden and only accepts traffic from the WAF IP ranges to prevent direct attacks.",
                             owasp_reference="Information Gathering",
-                            cwe_id=None
+                            cwe_id=None,
+                            evidence=f"URL: {url}\nResult: Detected fingerprint for {waf_name} in headers or cookies",
+                            confidence="Medium",
+                            status="Informational"
                         ))
                     else:
                         findings.append(self._make_finding(
-                            severity="medium",
-                            category="A05:2021 - Security Misconfiguration",
-                            finding="No WAF/CDN Detected",
+                            severity="info",
+                            category="Information Gathering",
+                            finding="WAF/CDN Not Detected by Automated Fingerprinting",
                             affected_url=url,
-                            description="Could not detect a Web Application Firewall (WAF) or CDN protecting the site.",
-                            potential_impact="The origin server may be directly exposed to DDoS attacks, malicious bots, and zero-day exploits.",
+                            description="Could not detect a Web Application Firewall (WAF) or CDN protecting the site via known headers or cookies.",
+                            potential_impact="The origin server may be directly exposed to DDoS attacks, malicious bots, and zero-day exploits if no WAF is present.",
                             recommended_fix="Implement a WAF (like Cloudflare, AWS WAF, or Sucuri) to filter malicious traffic before it hits the server.",
                             owasp_reference="A05:2021",
-                            cwe_id="CWE-16"
+                            cwe_id="CWE-16",
+                            evidence=f"URL: {url}\nResult: No known WAF fingerprints found in headers or cookies",
+                            confidence="Low",
+                            status="Needs Verification"
                         ))
 
         except Exception:

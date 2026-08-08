@@ -19,14 +19,17 @@ class PerformanceReviewScanner(BaseScanner):
                     if ttfb > 3.0:
                         findings.append(self._make_finding(
                             severity="info",
-                            category="A05:2021 - Security Misconfiguration",
+                            category="Performance",
                             finding="High Time-To-First-Byte (TTFB)",
                             affected_url=url,
                             description=f"The server took {ttfb:.2f} seconds to respond.",
                             potential_impact="Slow application responses make the application highly susceptible to Application-Layer DoS attacks.",
                             recommended_fix="Implement caching, optimize database queries, or use a CDN to absorb traffic spikes.",
-                            owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-400",
+                            owasp_reference="Performance",
+                            cwe_id=None,
+                            evidence=f"URL: {url}\nResult: TTFB was {ttfb:.2f} seconds (threshold is 3.0s)",
+                            confidence="High",
+                            status="Needs Verification",
                             raw_data={"ttfb_seconds": ttfb}
                         ))
                     
@@ -34,14 +37,17 @@ class PerformanceReviewScanner(BaseScanner):
                     if not encoding:
                         findings.append(self._make_finding(
                             severity="info",
-                            category="A05:2021 - Security Misconfiguration",
+                            category="Performance",
                             finding="Missing HTTP Compression",
                             affected_url=url,
                             description="The server does not compress responses (e.g., gzip/brotli).",
                             potential_impact="Increases bandwidth usage and slows down the application under load.",
                             recommended_fix="Enable gzip or brotli compression on the web server.",
-                            owasp_reference="A05:2021 - Security Misconfiguration",
-                            cwe_id="CWE-400"
+                            owasp_reference="Performance",
+                            cwe_id=None,
+                            evidence=f"URL: {url}\nResult: Missing Content-Encoding header",
+                            confidence="High",
+                            status="Informational"
                         ))
         except Exception:
             pass

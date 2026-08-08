@@ -77,6 +77,9 @@ class Finding(BaseModel):
     recommended_fix: str
     owasp_reference: str
     cwe_id: str | None = None
+    evidence: str = ""
+    confidence: Literal["High", "Medium", "Low", "N/A"] = "High"
+    status: Literal["Confirmed", "Potential", "Needs Verification", "Informational", "Pass"] = "Needs Verification"
     raw_data: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -100,6 +103,7 @@ class ScanResultsResponse(BaseModel):
     duration_seconds: float | None = None
     total_findings: int = 0
     security_score: int = 100
+    score_breakdown: list[dict[str, Any]] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     scanners_completed: list[str] = Field(default_factory=list)
     scanners_failed: list[str] = Field(default_factory=list)

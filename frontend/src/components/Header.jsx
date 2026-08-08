@@ -4,7 +4,7 @@
 export default function Header() {
   return (
     <header className="app-header">
-      <div className="container header-inner">
+      <div className="header-inner">
         <div className="header-brand">
           <div className="header-logo">🛡️</div>
           <div>
