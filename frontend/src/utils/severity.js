@@ -9,15 +9,3 @@ export const SEVERITY_CONFIG = {
   low:      { label: 'Low',      color: 'var(--severity-low)',      className: 'severity-low' },
   info:     { label: 'Info',     color: 'var(--severity-info)',     className: 'severity-info' },
 };
-
-/**
- * Get severity config by level string.
- */
-export function getSeverity(level) {
-  return SEVERITY_CONFIG[level] || SEVERITY_CONFIG.info;
-}
-
-/**
- * Sort order for severity (critical first).
- */
-export const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };

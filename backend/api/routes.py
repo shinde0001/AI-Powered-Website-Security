@@ -27,7 +27,7 @@ from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import ScanOrchestrator
 from ai.gemini import get_remediation_guidance
-from config import GEMINI_API_KEY, SCORE_PENALTY_CRITICAL, SCORE_PENALTY_HIGH, SCORE_PENALTY_MEDIUM, SCORE_PENALTY_LOW, SCORE_PENALTY_INFO
+from config import GEMINI_CONFIGURED, SCORE_PENALTY_CRITICAL, SCORE_PENALTY_HIGH, SCORE_PENALTY_MEDIUM, SCORE_PENALTY_LOW, SCORE_PENALTY_INFO
 
 router = APIRouter(prefix="/api")
 
@@ -335,5 +335,5 @@ async def health_check():
         status="healthy",
         version="1.0.0",
         scanners_available=38,
-        gemini_configured=bool(GEMINI_API_KEY and GEMINI_API_KEY != "your-gemini-api-key-here"),
+        gemini_configured=GEMINI_CONFIGURED,
     )

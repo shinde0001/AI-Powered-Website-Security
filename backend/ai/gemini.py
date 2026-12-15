@@ -2,19 +2,8 @@ import json
 from google import genai
 from google.genai import types
 
-from config import GEMINI_API_KEY, GEMINI_MODEL
+from config import GEMINI_API_KEY, GEMINI_CONFIGURED, GEMINI_MODEL
 from api.schemas import SolutionResponse, Finding
-
-# Pre-validate the API key at module load
-_KEY_VALID = bool(
-    GEMINI_API_KEY
-    and GEMINI_API_KEY != "your-gemini-api-key-here"
-)
-
-if not _KEY_VALID:
-    print("[WARNING] GEMINI_API_KEY not set. AI solutions will use fallback mode.")
-    print("[WARNING] Get one at: https://aistudio.google.com/app/apikey")
-
 
 def _fallback_response(finding: Finding, reason: str) -> SolutionResponse:
     """Generate a helpful offline response when AI is unavailable."""
@@ -42,7 +31,7 @@ def _fallback_response(finding: Finding, reason: str) -> SolutionResponse:
 
 async def get_remediation_guidance(finding: Finding) -> SolutionResponse:
     """Uses Gemini to generate educational remediation advice for a vulnerability."""
-    if not _KEY_VALID:
+    if not GEMINI_CONFIGURED:
         reason = "No API key configured" if not GEMINI_API_KEY else "Invalid API key format (needs AIzaSy...)"
         return _fallback_response(finding, reason)
 

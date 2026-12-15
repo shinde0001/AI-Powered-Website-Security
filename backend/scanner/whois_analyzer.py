@@ -1,6 +1,6 @@
 import whois
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding

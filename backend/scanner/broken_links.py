@@ -1,4 +1,3 @@
-import aiohttp
 from utils.safe_http import safe_session
 import asyncio
 from bs4 import BeautifulSoup
@@ -33,7 +32,7 @@ class BrokenLinksScanner(BaseScanner):
                                         category="A04:2021 - Insecure Design",
                                         finding="Broken Resource Link (404)",
                                         affected_url=target,
-                                        description=f"A resource link on the homepage returned a 404 Not Found error.",
+                                        description="A resource link on the homepage returned a 404 Not Found error.",
                                         potential_impact="Broken links can lead to poor user experience or, if they point to external domains, subdomain takeover.",
                                         recommended_fix="Remove or fix the broken resource links.",
                                         owasp_reference="A04:2021 - Insecure Design",

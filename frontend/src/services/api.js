@@ -64,14 +64,6 @@ export async function getSolution(finding) {
 }
 
 /**
- * Health check.
- */
-export async function checkHealth() {
-  const res = await fetch(`${API_BASE}/health`);
-  return res.json();
-}
-
-/**
  * Score history for a website (oldest first).
  */
 export async function getHistory(url, scope) {

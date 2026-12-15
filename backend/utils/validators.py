@@ -8,7 +8,6 @@ from urllib.parse import urlparse
 from config import (
     ALLOWED_SCHEMES,
     BLOCKED_HOSTS,
-    BLOCKED_IP_PREFIXES,
     MAX_URL_LENGTH,
 )
 

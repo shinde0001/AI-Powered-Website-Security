@@ -1,10 +1,9 @@
 import re
-import aiohttp
 from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
-from utils.crawler import WebCrawler
+from utils.attack_surface import discover
 
 class SocialOSINTScanner(BaseScanner):
     name = "Email & Social Media OSINT"
@@ -17,8 +16,7 @@ class SocialOSINTScanner(BaseScanner):
         # Extract emails. Note: This regex is simplified for speed and general use.
         email_pattern = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
         
-        crawler = WebCrawler(max_urls=3, timeout=10)
-        pages_to_scan = await crawler.crawl(url)
+        pages_to_scan = (await discover(url, max_pages=3)).pages
         
         emails_found = set()
         
@@ -60,7 +58,7 @@ class SocialOSINTScanner(BaseScanner):
             findings.append(self._make_finding(
                 severity="info",
                 category="Information Gathering",
-                finding=f"Exposed Email Addresses Detected",
+                finding="Exposed Email Addresses Detected",
                 affected_url=url,
                 description=f"Found {len(emails_found)} email addresses exposed in the public HTML source: {email_list}.",
                 potential_impact="Exposed email addresses are highly valuable to attackers for crafting targeted Spear Phishing campaigns against employees.",

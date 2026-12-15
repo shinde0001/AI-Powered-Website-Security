@@ -27,15 +27,6 @@ class ScanStatus(str, Enum):
     FAILED = "failed"
 
 
-class SeverityLevel(str, Enum):
-    """Finding severity levels."""
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-    INFO = "info"
-
-
 # --- Request Schemas ---
 
 class ScanRequest(BaseModel):
@@ -49,18 +40,6 @@ class ScanRequest(BaseModel):
         return v.strip()
 
 
-class SolutionRequest(BaseModel):
-    """Request body for POST /api/solution."""
-    finding: str
-    severity: str
-    category: str
-    location: str
-    description: str
-    potential_impact: str
-    recommended_fix: str
-    owasp_reference: str
-    cwe_id: str | None = None
-    raw_data: dict[str, Any] = Field(default_factory=dict)
 
 
 # --- Response Schemas ---

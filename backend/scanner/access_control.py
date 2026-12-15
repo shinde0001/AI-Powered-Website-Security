@@ -1,4 +1,3 @@
-import aiohttp
 from utils.safe_http import safe_session
 import asyncio
 from typing import List

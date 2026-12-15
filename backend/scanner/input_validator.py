@@ -1,10 +1,9 @@
-import aiohttp
 from utils.safe_http import safe_session
 from bs4 import BeautifulSoup
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
-from utils.crawler import WebCrawler
+from utils.attack_surface import discover
 
 class InputValidatorScanner(BaseScanner):
     name = "Input Validation & Form Analyzer"
@@ -14,8 +13,7 @@ class InputValidatorScanner(BaseScanner):
         findings = []
         
         # Crawl up to 5 internal pages to look for forms
-        crawler = WebCrawler(max_urls=5, timeout=10)
-        pages_to_scan = await crawler.crawl(url)
+        pages_to_scan = (await discover(url, max_pages=5)).pages
         
         try:
             async with safe_session() as session:

@@ -126,7 +126,7 @@ export default function OSINTGraph({ results }) {
             nodeRelSize={6}
             linkColor={() => 'rgba(255, 255, 255, 0.2)'}
             linkDirectionalParticles={2}
-            linkDirectionalParticleSpeed={d => 0.005}
+            linkDirectionalParticleSpeed={0.005}
             backgroundColor="rgba(10, 14, 26, 0.5)"
             onNodeClick={node => {
               // Center/zoom on node

@@ -76,31 +76,6 @@
   flex-shrink: 0;
 }
 
-.scan-started-message {
-  margin-top: var(--space-lg);
-  padding: var(--space-md) var(--space-lg);
-  background: rgba(6, 214, 160, 0.08);
-  border: 1px solid rgba(6, 214, 160, 0.2);
-  border-radius: var(--radius-md);
-  color: var(--accent-cyan);
-  font-size: 0.9rem;
-  max-width: 700px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.scan-started-message code {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  background: rgba(6, 214, 160, 0.1);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-}
-
-.scan-started-message small {
-  color: var(--text-muted);
-}
-
 /* --- Security Disclaimer --- */
 .security-disclaimer {
   padding: var(--space-2xl) 0;

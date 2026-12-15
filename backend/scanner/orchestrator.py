@@ -1,8 +1,7 @@
 import asyncio
-from datetime import datetime, timezone
 from typing import List, Dict, Type
 
-from api.schemas import ScanScope, Finding, ScanStatus
+from api.schemas import ScanScope, Finding
 from config import QUICK_SCANNERS, STANDARD_SCANNERS, DEEP_SCANNERS, MAX_CONCURRENT_SCANNERS, SCANNER_TIMEOUT_SECONDS
 from scanner.base import BaseScanner
 

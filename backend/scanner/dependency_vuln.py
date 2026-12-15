@@ -1,6 +1,4 @@
-import aiohttp
 from utils.safe_http import safe_session
-from bs4 import BeautifulSoup
 import re
 from typing import List
 from scanner.base import BaseScanner

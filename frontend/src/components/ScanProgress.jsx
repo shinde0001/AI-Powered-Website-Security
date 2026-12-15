@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { getScanResults } from '../services/api';
 
 export default function ScanProgress({ scanId, targetUrl, scope, onComplete }) {
-  const [status, setStatus] = useState('scanning');
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -21,11 +20,10 @@ export default function ScanProgress({ scanId, targetUrl, scope, onComplete }) {
         const data = await getScanResults(scanId);
         errorCount.current = 0;
         if (data.status === 'completed' || data.status === 'failed') {
-          setStatus(data.status);
           clearInterval(poller);
           onComplete(data);
         }
-      } catch (err) {
+      } catch {
         errorCount.current += 1;
         if (errorCount.current > 3) {
           clearInterval(poller);

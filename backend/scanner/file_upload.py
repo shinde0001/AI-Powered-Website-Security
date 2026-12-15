@@ -1,4 +1,3 @@
-import aiohttp
 from utils.safe_http import safe_session
 from bs4 import BeautifulSoup
 from typing import List

@@ -1,7 +1,5 @@
-import aiohttp
 from utils.safe_http import safe_session
 import mmh3
-import codecs
 import base64
 from typing import List
 from scanner.base import BaseScanner

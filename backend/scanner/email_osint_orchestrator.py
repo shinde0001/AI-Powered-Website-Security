@@ -1,8 +1,6 @@
 import asyncio
-import re
 import datetime
 import hashlib
-import aiohttp
 from utils.safe_http import safe_session
 from api.schemas import ScanResultsResponse, Finding
 from scanner.whois_analyzer import WHOISAnalyzerScanner
@@ -123,7 +121,7 @@ class EmailOSINTOrchestrator:
             for f in findings:
                 f.scanner_name = "Corporate Infrastructure Discovery"
                 f.finding = f"Corporate Domain OSINT ({domain})"
-                f.description = f"Because this is a corporate email, we mapped the company's infrastructure. " + f.description
+                f.description = "Because this is a corporate email, we mapped the company's infrastructure. " + f.description
                 f.potential_impact = "Spear-phishing attackers often use company registration details (like the registrar or expiry dates) to spoof IT department emails."
                 
             return findings
@@ -147,7 +145,7 @@ class EmailOSINTOrchestrator:
             # scrape the exact Gaia ID. We'll flag it as vulnerable to Gaia enumeration.
             
             desc = f"**Email:** {self.email}\n"
-            desc += f"**Provider:** Google Workspace / Gmail\n"
+            desc += "**Provider:** Google Workspace / Gmail\n"
             desc += "**Vulnerability:** Susceptible to Google Gaia ID extraction.\n\n"
             desc += "Attackers can use tools like `GHunt` to extract the underlying Google Gaia ID for this account. Once the Gaia ID is extracted, attackers can passively view your:\n"
             desc += "- Google Maps Reviews & Visited Locations\n"

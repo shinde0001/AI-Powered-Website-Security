@@ -1,4 +1,3 @@
-import aiohttp
 from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner

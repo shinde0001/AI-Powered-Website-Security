@@ -1,4 +1,3 @@
-import aiohttp
 from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
@@ -11,14 +10,9 @@ class HTTPHeadersScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            # We connect via the pinned IP for SSRF defense, while sending the Host header
-            headers = {"Host": hostname, "User-Agent": "ParthAI-Scanner/1.0"}
-            target = url.replace(hostname, ip) if ip else url
-            
-            # Disable SSL verification since we are connecting by IP, but we already check SSL in ssl_analyzer
             async with safe_session() as session:
                 async with session.get(
-                    url, # Use original URL to avoid SSL mismatch if we don't want to mess with connection routing here.
+                    url,
                     headers={"User-Agent": "ParthAI-Scanner/1.0"}, 
                     allow_redirects=True, 
                     timeout=10

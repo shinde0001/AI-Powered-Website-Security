@@ -206,12 +206,6 @@ body::before {
   color: var(--accent-cyan);
 }
 
-.btn-danger {
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--severity-critical);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
 /* --- Severity Badges --- */
 .severity-badge {
   display: inline-flex;
