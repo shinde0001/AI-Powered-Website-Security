@@ -5,6 +5,21 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
 /**
+ * Random id for this browser. Ownership verification is tied to it, so a
+ * verified site unlocks active scans only for the person who verified it.
+ */
+function clientId() {
+  let id = localStorage.getItem('client_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('client_id', id);
+  }
+  return id;
+}
+
+const jsonHeaders = () => ({ 'Content-Type': 'application/json', 'X-Client-Id': clientId() });
+
+/**
  * Start a new security scan.
  */
 export async function startScan(url, scanScope = 'standard') {
@@ -17,7 +32,7 @@ export async function startScan(url, scanScope = 'standard') {
 
   const res = await fetch(`${API_BASE}${endpoint}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: jsonHeaders(),
     body: JSON.stringify({ url, scan_scope: scanScope }),
   });
 
@@ -51,7 +66,7 @@ export async function getScanResults(scanId) {
 export async function getSolution(finding) {
   const res = await fetch(`${API_BASE}/solution`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: jsonHeaders(),
     body: JSON.stringify(finding),
   });
 
@@ -77,7 +92,7 @@ export async function getHistory(url, scope) {
 async function postJSON(path, body) {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: jsonHeaders(),
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({ detail: 'Unknown error' }));

@@ -6,6 +6,9 @@ from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
 
+from utils.validators import is_blocked_ip
+
+
 class DNSSubdomainScanner(BaseScanner):
     name = "DNS Zone Transfer (AXFR) Detector"
     description = "Checks if DNS servers allow unauthorized zone transfers."
@@ -29,6 +32,8 @@ class DNSSubdomainScanner(BaseScanner):
                 ns_target = nameservers[0]
                 ns_ip = await dns.asyncresolver.resolve(ns_target, 'A')
                 ns_address = str(ns_ip[0])
+                if is_blocked_ip(ns_address):  # a site could point its NS record at an internal host
+                    ns_address = None
                 
                 def try_axfr():
                     try:
@@ -37,7 +42,7 @@ class DNSSubdomainScanner(BaseScanner):
                     except Exception:
                         return False
 
-                zone_transferred = await asyncio.to_thread(try_axfr)
+                zone_transferred = bool(ns_address) and await asyncio.to_thread(try_axfr)
                 
                 if zone_transferred:
                     findings.append(self._make_finding(

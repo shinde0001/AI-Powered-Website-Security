@@ -7,7 +7,8 @@ not installed, the scanner degrades to an informational finding instead of faili
 Guards:
 * only runs for ownership-verified hosts (deep scope),
 * -rate-limit and -timeout cap the traffic sent,
-* templates restricted to safe, non-intrusive tags.
+* templates restricted to safe, non-intrusive tags,
+* -restrict-local-network-access blocks private/internal addresses.
 """
 
 import asyncio
@@ -42,6 +43,7 @@ class NucleiEngineScanner(BaseScanner):
             "-rate-limit", RATE_LIMIT, "-timeout", "8", "-retries", "1",
             "-tags", TEMPLATE_TAGS, "-exclude-tags", "intrusive,dos,fuzz,brute-force",
             "-disable-update-check", "-omit-raw",
+            "-restrict-local-network-access",  # nuclei runs outside our SSRF-safe client
         ]
         try:
             proc = await asyncio.create_subprocess_exec(

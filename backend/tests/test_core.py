@@ -130,6 +130,9 @@ def test_history_diff(tmp_path, monkeypatch):
 
 # --- ownership verification ---------------------------------------------------
 
+A = "client-aaaaaaaaaaaaaaaa"
+B = "client-bbbbbbbbbbbbbbbb"
+
 @pytest.fixture
 def verify_db(tmp_path, monkeypatch):
     from utils import history, verification
@@ -141,9 +144,11 @@ def verify_db(tmp_path, monkeypatch):
 
 def test_token_stable_and_per_host(verify_db):
     v = verify_db
-    assert v.token_for("example.com") == v.token_for("EXAMPLE.com")
-    assert v.token_for("example.com") != v.token_for("other.com")
-    assert v.instructions("example.com")["dns_value"].startswith("parthai-verify=")
+    assert v.token_for("example.com", A) == v.token_for("EXAMPLE.com", A)
+    assert v.token_for("example.com", A) != v.token_for("other.com", A)
+    assert v.token_for("example.com", A) != v.token_for("example.com", B)  # per browser
+    assert v.instructions("example.com", A)["dns_value"].startswith("parthai-verify=")
+    assert not v.valid_client_id("short") and not v.valid_client_id("bad id with spaces!!")
 
 
 def test_verify_check_and_expiry(verify_db, monkeypatch):
@@ -151,21 +156,23 @@ def test_verify_check_and_expiry(verify_db, monkeypatch):
     v = verify_db
 
     async def no(h, t): return False
-    async def yes(h, t): return t == v.token_for(h)
+    async def yes(h, t): return t == v.token_for(h, A)
 
     monkeypatch.setattr(v, "_check_file", no)
     monkeypatch.setattr(v, "_check_dns", no)
-    assert asyncio.run(v.check("example.com")) == {"verified": False, "method": None}
-    assert not v.is_verified("example.com")
+    assert asyncio.run(v.check("example.com", A)) == {"verified": False, "method": None}
+    assert not v.is_verified("example.com", A)
 
     monkeypatch.setattr(v, "_check_dns", yes)
-    assert asyncio.run(v.check("example.com")) == {"verified": True, "method": "dns"}
-    assert v.is_verified("example.com")
+    assert asyncio.run(v.check("example.com", A)) == {"verified": True, "method": "dns"}
+    assert v.is_verified("example.com", A)
+    assert not v.is_verified("example.com", B)  # another browser cannot reuse it
+    assert asyncio.run(v.check("example.com", B))["verified"] is False  # A's token does not match B
 
     old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
     with v._connect() as conn:
-        conn.execute("UPDATE verified_hosts SET verified_at=?", (old,))
-    assert not v.is_verified("example.com")
+        conn.execute("UPDATE verified_clients SET verified_at=?", (old,))
+    assert not v.is_verified("example.com", A)
 
 
 def test_active_scan_requires_verification(verify_db, monkeypatch):
@@ -180,15 +187,23 @@ def test_active_scan_requires_verification(verify_db, monkeypatch):
     main.app.state.limiter.enabled = False
     client = TestClient(main.app)
 
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
+    owner, stranger = {"X-Client-Id": A}, {"X-Client-Id": B}
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=owner)
     assert r.status_code == 403 and r.json()["error"] == "verification_required"
 
     r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "quick"})
     assert r.status_code == 200
 
-    verify_db._mark_verified("example.com", "file")
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
+    verify_db._mark_verified("example.com", A, "file")
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=owner)
     assert r.status_code == 200
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=stranger)
+    assert r.status_code == 403  # the owner's verification does not unlock it for others
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
+    assert r.status_code == 403  # no client id at all
+
+    r = client.post("/api/verify/token", json={"url": "https://example.com"})
+    assert r.status_code == 400  # client id required
 
 
 # --- attack surface & nuclei parsing -----------------------------------------

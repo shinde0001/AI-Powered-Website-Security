@@ -158,6 +158,8 @@ parthai-verify=<token>
 
 Click **Verify & start scan**. Verification lasts **30 days**.
 
+Tokens are personal: each browser gets its own, so a verification only unlocks active scans for the person who published it, never for other users of the same server.
+
 ## API Reference
 
 | Method | Endpoint | Rate limit | Description |
@@ -175,9 +177,10 @@ Click **Verify & start scan**. Verification lasts **30 days**.
 The scanner makes requests to sites chosen by users, so it is built not to become an attack tool itself:
 
 - **SSRF protection.** Every HTTP request from the built-in scanners, including each redirect hop, is checked *after* DNS resolution. It connects only to public addresses. This blocks private, loopback, link-local and cloud-metadata addresses, DNS rebinding and IPv4-mapped IPv6 tricks.
-- **Ownership checks** before any active testing.
+- **Ownership checks** before any active testing, tied to the browser that proved ownership.
+- **nuclei sandboxing.** nuclei runs as a separate program, so it is started with `-restrict-local-network-access` to keep it off private networks.
 - **Bounded resources.** Response bodies are capped at 2 MB, each scanner has a timeout, crawls are limited, and stored results expire.
-- **Hardened API.** Strict CORS, per-IP rate limits, request-size limits and security headers on every response.
+- **Hardened API and UI.** Strict CORS, per-IP rate limits, request-size limits, unguessable scan IDs, no internal error details in responses, and security headers on every response (CSP, anti-framing, nosniff) from both the API and nginx.
 - **Minimal data.** Full results stay in memory for one hour. Only a short summary (score and issue titles) is saved for history. Email and phone OSINT scans are never saved.
 
 ## Project Structure

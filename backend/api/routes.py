@@ -125,7 +125,7 @@ async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
 async def start_email_osint(request: Request, body: ScanRequest, background_tasks: BackgroundTasks):
     """Start an email OSINT scan."""
     cleanup_old_scans()
-    scan_id = "osint-" + str(uuid.uuid4())[:8]
+    scan_id = "osint-" + str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     
     scan_result = ScanResultsResponse(
@@ -170,7 +170,7 @@ async def start_email_osint(request: Request, body: ScanRequest, background_task
 async def start_phone_osint(request: Request, body: ScanRequest, background_tasks: BackgroundTasks):
     """Start a phone OSINT scan."""
     cleanup_old_scans()
-    scan_id = "osint-ph-" + str(uuid.uuid4())[:8]
+    scan_id = "osint-ph-" + str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     
     scan_result = ScanResultsResponse(
@@ -231,7 +231,8 @@ async def start_scan(request: Request, body: ScanRequest, background_tasks: Back
             content=ErrorResponse(error="Blocked", detail=str(exc)).model_dump(),
         )
 
-    if body.scan_scope != ScanScope.QUICK and not await asyncio.to_thread(verification.is_verified, hostname):
+    client_id = request.headers.get("X-Client-Id")
+    if body.scan_scope != ScanScope.QUICK and not await asyncio.to_thread(verification.is_verified, hostname, client_id):
         return JSONResponse(
             status_code=403,
             content=ErrorResponse(
@@ -291,22 +292,26 @@ async def get_scan_history(request: Request, url: str, scope: str | None = None)
     return await asyncio.to_thread(history.get_history, hostname, scope)
 
 
-def _hostname_or_error(url: str):
+def _verify_args_or_error(request: Request, url: str):
+    client_id = request.headers.get("X-Client-Id")
+    if not verification.valid_client_id(client_id):
+        return None, None, JSONResponse(status_code=400, content=ErrorResponse(
+            error="Missing client id", detail="Send a random X-Client-Id header (16-64 letters, digits or dashes).").model_dump())
     try:
-        return extract_hostname(validate_url(url)), None
+        return extract_hostname(validate_url(url)), client_id, None
     except (ValidationError, SSRFError) as exc:
-        return None, JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
+        return None, None, JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
 
 
 @router.post("/verify/token", response_model=VerifyInstructions)
 @limiter.limit("20/minute")
 async def get_verify_token(request: Request, body: VerifyRequest):
     """Get the token a site owner must publish to unlock active scans."""
-    hostname, err = _hostname_or_error(body.url)
+    hostname, client_id, err = _verify_args_or_error(request, body.url)
     if err:
         return err
-    info = await asyncio.to_thread(verification.instructions, hostname)
-    info["verified"] = await asyncio.to_thread(verification.is_verified, hostname)
+    info = await asyncio.to_thread(verification.instructions, hostname, client_id)
+    info["verified"] = await asyncio.to_thread(verification.is_verified, hostname, client_id)
     return info
 
 
@@ -314,10 +319,10 @@ async def get_verify_token(request: Request, body: VerifyRequest):
 @limiter.limit("10/minute")
 async def check_verification(request: Request, body: VerifyRequest):
     """Look for the token via the .well-known file or a DNS TXT record."""
-    hostname, err = _hostname_or_error(body.url)
+    hostname, client_id, err = _verify_args_or_error(request, body.url)
     if err:
         return err
-    result = await verification.check(hostname)
+    result = await verification.check(hostname, client_id)
     return VerifyResult(hostname=hostname, **result)
 
 

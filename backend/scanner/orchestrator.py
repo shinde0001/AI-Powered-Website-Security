@@ -131,7 +131,7 @@ class ScanOrchestrator:
                 except asyncio.TimeoutError:
                     self.failed.append(f"{scanner_instance.name} (Timeout)")
                 except Exception as e:
-                    self.failed.append(f"{scanner_instance.name} (Error: {str(e)})")
+                    self.failed.append(f"{scanner_instance.name} (Error: {type(e).__name__})")
                     
         tasks = [run_scanner(sid) for sid in active_scanners]
         await asyncio.gather(*tasks, return_exceptions=True)
