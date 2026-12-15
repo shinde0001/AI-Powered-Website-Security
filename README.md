@@ -1,96 +1,221 @@
-# Parth.AI — AI-Powered Website Security 🛡️
+<div align="center">
 
-![CI](https://github.com/shinde0001/AI-Powered-Website-Security/actions/workflows/ci.yml/badge.svg)
+# 🛡️ Parth.AI — AI-Powered Website Security Scanner
 
-[Parth.AI Dashboard]<img width="1834" height="952" alt="Screenshot from 2026-08-05 15-35-01" src="https://github.com/user-attachments/assets/248ef282-db79-449b-aabd-1db96b7aba55" />
-Parth.AI is a web security dashboard built with FastAPI, React (Vite) and Google Gemini. It scans websites for common vulnerabilities and misconfigurations: passively on any site, and with active tests on sites you have verified you own. It gives AI-generated remediation guidance for every finding.
+**Find security weaknesses in your website and get clear, AI-written steps to fix them.**
 
-**Built with a "Secure-by-Design" Philosophy:**
-- **Minimal Data:** Live scan results stay in memory. Only a small summary of each website scan (score and issue titles) goes to a local SQLite file for history. OSINT scans are never stored. Set `HISTORY_ENABLED=0` to turn history off.
-- **SSRF Protection:** Every HTTP request the built-in scanners make (including each redirect hop) is checked after DNS resolution and only connects to public addresses, never private, loopback, link-local or reserved ones. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks. Response bodies are capped at 2 MB.
-- **Passive vs Active:** Quick scans are passive and work on any site. Standard and Deep scans send safe test payloads and probe ports and paths, so they require **proof of ownership**: a `/.well-known/parthai-verify.txt` file or a `parthai-verify=` DNS TXT record. Verification lasts 30 days. Set `VERIFY_REQUIRED=0` only for local testing.
-- **Graceful AI Degradation:** If the Gemini API key is missing or a Gemini request fails, the fix guide falls back to the scanner's own recommendations.
+[![CI](https://github.com/shinde0001/AI-Powered-Website-Security/actions/workflows/ci.yml/badge.svg)](https://github.com/shinde0001/AI-Powered-Website-Security/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)
 
-## Architecture & Tech Stack
+<img width="1834" height="952" alt="Parth.AI dashboard" src="https://github.com/user-attachments/assets/248ef282-db79-449b-aabd-1db96b7aba55" />
 
-- **Backend:** FastAPI, `aiohttp` for async requests, `dnspython` for async DNS resolution.
-- **Frontend:** React + Vite, Custom CSS Design System (Glassmorphism, severity-coded tokens).
-- **AI Integration:** `google-genai` Python SDK using the `gemini-flash-lite-latest` model for remediation guidance.
+</div>
+
+---
+
+## Overview
+
+Parth.AI is a full-stack web security scanner. Enter a URL and it runs up to **38 security checks**: HTTP headers, TLS, cookies, CSP, CORS, DNS and email security, exposed files, injection flaws, and known CVEs through the [nuclei](https://github.com/projectdiscovery/nuclei) engine. Each finding comes with a severity, evidence, an OWASP Top 10 reference, and a step-by-step fix guide written by Google Gemini.
+
+The scanner is built to be safe to run. **Passive** scans work on any public site. **Active** scans, which send test inputs, run only after you prove you own the site. The scanner itself is hardened against being misused to reach internal networks (SSRF).
+
+## Table of Contents
+
+- [Features](#features)
+- [Scan Modes](#scan-modes)
+- [Architecture](#architecture)
+- [Getting Started](#getting-started)
+- [Configuration](#configuration)
+- [Ownership Verification](#ownership-verification)
+- [API Reference](#api-reference)
+- [Security Design](#security-design)
+- [Project Structure](#project-structure)
+- [Testing](#testing)
+- [Responsible Use](#responsible-use)
 
 ## Features
 
-- **3 Scan Scopes:** Quick (5 scanners, passive), Standard (16 scanners, active) and Deep (all 38 scanners, active).
-- **Scanners include:**
-  - HTTP Headers (HSTS, Content-Type-Options)
-  - SSL/TLS Analyzer (Certificates, outdated TLS)
-  - CSP & CORS Configuration
-  - Cookie Security Flags
-  - Clickjacking Protection (X-Frame-Options)
-  - DNS Zone Transfer (AXFR) & Subdomain Takeovers
-  - Email Security (SPF, DMARC)
-  - Active Injection Testing (verified sites): crawls pages and forms, then
-    tests each parameter for error-based SQLi and reflected XSS with context
-    analysis (HTML / attribute / script)
-  - Deep CVE & misconfiguration detection via the optional **nuclei** engine
-  - Form Input Validation
-- **Scan History & Diff:** Every rescan shows what changed since the last one (new issues, fixed issues, score change) and a score-over-time chart.
-- **AI Remediation Modal:** Get step-by-step fix guides and contextual explanations powered by Gemini.
+| | |
+|---|---|
+| **38 security checks** | Headers, TLS, cookies, CSP, CORS, clickjacking, DNS and subdomains, SPF/DMARC, open ports, exposed files, CMS and outdated software, and more |
+| **Active injection testing** | Crawls pages and GET forms, then tests each parameter for error-based SQL injection and reflected XSS, including *where* the input lands (HTML, attribute or script) |
+| **CVE detection** | Optional integration with the nuclei engine and its community templates |
+| **AI fix guides** | Gemini explains each finding and gives fix steps, best practices and references. Falls back to built-in guidance if AI is unavailable |
+| **Security score** | A 0–100 score with a transparent breakdown. Unconfirmed findings cost half the points of confirmed ones |
+| **Scan history & diff** | Every rescan shows new issues, fixed issues and the score change, plus a score-over-time chart |
+| **PDF reports** | Download a report of any scan |
+| **Ownership verification** | Active scans unlock only after a file or DNS-record check |
+
+## Scan Modes
+
+| Mode | Checks | Type | Allowed on | What it does |
+|---|---|---|---|---|
+| ⚡ **Quick** | 5 | Passive | Any site | Reads headers, cookies, TLS, CSP and CORS, like a normal visitor |
+| 🔍 **Standard** | 16 | Active | Verified sites | Adds injection, open-redirect, port, DNS and email-security checks |
+| 🛡️ **Deep** | 38 | Active | Verified sites | Adds path discovery, CMS, auth, CSRF, misconfiguration checks and nuclei |
+
+Active checks are **non-destructive**. They never submit forms that change data (POST), never send write or delete requests, and are rate-limited.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser<br/>React + Vite] -->|/api| A[FastAPI backend]
+    A --> O[Scan orchestrator<br/>38 async scanners]
+    O --> S[SSRF-safe HTTP client]
+    S --> T[(Target website)]
+    O --> N[nuclei engine<br/>optional]
+    A --> G[Google Gemini<br/>fix guides]
+    A --> H[(SQLite<br/>history & verification)]
+```
+
+- **Backend:** Python, FastAPI, `aiohttp`, `dnspython`, BeautifulSoup, `slowapi` for rate limiting
+- **Frontend:** React 19, Vite, custom CSS design system, `jsPDF` for reports
+- **AI:** `google-genai` SDK with the `gemini-flash-lite-latest` model
+- **Storage:** live results in memory; scan summaries and verified domains in SQLite
+- **Delivery:** Docker Compose (nginx + backend) and GitHub Actions CI
 
 ## Getting Started
 
-### 1. Prerequisites
+### Prerequisites
+
 - Python 3.10+
 - Node.js 18+
-- (Optional) [nuclei](https://github.com/projectdiscovery/nuclei) on PATH for deep CVE detection
+- A free [Gemini API key](https://aistudio.google.com/app/apikey) (optional, for AI fix guides)
+- [nuclei](https://github.com/projectdiscovery/nuclei) on your `PATH` (optional, for CVE detection)
 
-### 2. Backend Setup
+### Run locally
+
 ```bash
+# 1. Clone
+git clone https://github.com/shinde0001/AI-Powered-Website-Security.git
+cd AI-Powered-Website-Security
+
+# 2. Backend
 cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+cp ../.env.example .env        # then add your GEMINI_API_KEY
+cd ..
 
-# Configure your API key
-cp ../.env.example .env
-# Edit .env and add your GEMINI_API_KEY
-```
-
-### 3. Frontend Setup
-```bash
+# 3. Frontend
 cd frontend
 npm install
-```
+cd ..
 
-### 4. Run everything
-From the project root, one command starts both servers:
-```bash
+# 4. Start both servers
 python3 main.py
 ```
-*Dashboard: `http://localhost:5173` · API: `http://localhost:8000`*
 
-The scan store is in memory, so run the backend as a **single worker**.
+Open **http://localhost:5173**. The API runs at http://localhost:8000.
 
 ### Run with Docker
+
 ```bash
-cp .env.example backend/.env   # add your GEMINI_API_KEY
+cp .env.example backend/.env   # then add your GEMINI_API_KEY
 docker compose up --build
 ```
-*Open `http://localhost:8080`. nginx serves the dashboard and forwards `/api` to the backend. The Docker image does not include nuclei.*
 
-### Tests
+Open **http://localhost:8080**. nginx serves the dashboard and forwards `/api` to the backend. Scan history is kept in a Docker volume. The image does not include nuclei.
+
+## Configuration
+
+All settings are environment variables. Put them in `backend/.env` or set them in your shell.
+
+| Variable | Default | Description |
+|---|---|---|
+| `GEMINI_API_KEY` | — | Gemini key for AI fix guides. Without it, built-in guidance is used |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` | The only origin allowed by CORS |
+| `VERIFY_REQUIRED` | `1` | Require ownership verification for active scans. Set `0` **only** for local testing |
+| `VERIFY_SECRET` | auto-generated | Secret used to create verification tokens |
+| `HISTORY_ENABLED` | `1` | Save scan summaries for history and diffs |
+| `HISTORY_DB_PATH` | `backend/data/history.db` | Location of the SQLite database |
+| `MAX_BODY_BYTES` | `2097152` | Largest response body a scanner reads (2 MB) |
+| `NUCLEI_BIN` | `nuclei` | Path to the nuclei binary |
+| `NUCLEI_TAGS` | `cve,misconfiguration,exposure,tech,ssl` | nuclei template tags to run |
+| `NUCLEI_RATE_LIMIT` | `40` | Maximum nuclei requests per second |
+| `RELOAD` | `1` | Auto-reload the backend on code changes (development) |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend build setting: where the API lives |
+
+## Ownership Verification
+
+Standard and Deep scans send test inputs, so they need proof that you control the site. When you start one, the dashboard shows a personal token. Publish it in **one** of two ways:
+
+**Option A: a file**
+```
+https://your-site.com/.well-known/parthai-verify.txt
+```
+containing only the token.
+
+**Option B: a DNS TXT record** on your domain
+```
+parthai-verify=<token>
+```
+
+Click **Verify & start scan**. Verification lasts **30 days**.
+
+## API Reference
+
+| Method | Endpoint | Rate limit | Description |
+|---|---|---|---|
+| `POST` | `/api/scan` | 5/min | Start a scan: `{"url": "...", "scan_scope": "quick" \| "standard" \| "deep"}` |
+| `GET` | `/api/scan/{id}/results` | — | Scan status and results (kept for 1 hour) |
+| `GET` | `/api/history?url=...&scope=...` | 30/min | Score history for a site |
+| `POST` | `/api/verify/token` | 20/min | Get the verification token for a site |
+| `POST` | `/api/verify/check` | 10/min | Check the file or DNS record |
+| `POST` | `/api/solution` | 10/min | AI fix guide for one finding |
+| `GET` | `/api/health` | — | Service status |
+
+## Security Design
+
+The scanner makes requests to sites chosen by users, so it is built not to become an attack tool itself:
+
+- **SSRF protection.** Every HTTP request from the built-in scanners, including each redirect hop, is checked *after* DNS resolution. It connects only to public addresses. This blocks private, loopback, link-local and cloud-metadata addresses, DNS rebinding and IPv4-mapped IPv6 tricks.
+- **Ownership checks** before any active testing.
+- **Bounded resources.** Response bodies are capped at 2 MB, each scanner has a timeout, crawls are limited, and stored results expire.
+- **Hardened API.** Strict CORS, per-IP rate limits, request-size limits and security headers on every response.
+- **Minimal data.** Full results stay in memory for one hour. Only a short summary (score and issue titles) is saved for history. Email and phone OSINT scans are never saved.
+
+## Project Structure
+
+```
+├── backend/
+│   ├── ai/            # Gemini integration and fallback guidance
+│   ├── api/           # FastAPI routes and Pydantic schemas
+│   ├── middleware/    # Security headers, request limits, rate limiting
+│   ├── scanner/       # 38 scanners + orchestrator (osint/ for OSINT modes)
+│   ├── utils/         # SSRF-safe HTTP, crawler, history, verification
+│   ├── tests/         # pytest suite
+│   └── main.py        # Backend entry point
+├── frontend/
+│   └── src/
+│       ├── components/  # Dashboard UI (results, history, verification, …)
+│       ├── services/    # API client
+│       └── utils/       # PDF report, severity styles
+├── docker-compose.yml
+└── main.py            # Starts backend and frontend together
+```
+
+## Testing
+
 ```bash
 cd backend
 pip install pytest httpx
 python3 -m pytest tests
 ```
 
-## OSINT Module
+The suite covers URL validation, SSRF blocking, scoring, history diffs, ownership verification, the crawler, nuclei parsing and memory limits. CI runs it, along with the frontend lint and build, on every push.
 
-The dashboard also includes hidden Email and Phone OSINT scan modes. They look up public information about an email address or phone number.
+## Responsible Use
 
-**Use them only on identifiers you own or have explicit permission to investigate.** Profiling other people without consent may break privacy laws (GDPR, DPDP Act and others) and the terms of service of the sites queried.
+> **Only scan websites you own or have written permission to test.**
 
-## Disclaimer
+Quick scans are passive. Standard and Deep scans actively probe the target, and running them against systems you do not control may break laws and terms of service. The ownership check enforces this for active scans.
 
-**Built for defensive security assessment only.**
-This tool helps improve your security posture but does not guarantee it. A passing scan does not mean a website is fully secure. For complete security assurance, consult a certified cybersecurity professional. AI-generated recommendations must be verified before applying to production.
+The dashboard also has hidden **email and phone OSINT** modes that look up public information. Use them only on identifiers you own or are authorised to investigate. Profiling people without consent may break privacy laws such as GDPR and India's DPDP Act.
+
+A passing scan does not prove a site is secure. Always verify AI-generated advice before you apply it to production.
