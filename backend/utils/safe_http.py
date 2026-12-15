@@ -19,12 +19,12 @@ class SafeTCPConnector(aiohttp.TCPConnector):
 
     async def _resolve_host(self, host, port, traces=None):
         results = await super()._resolve_host(host, port, traces=traces)
-        for entry in results:
-            if is_blocked_ip(entry["host"]):
-                raise SSRFError(
-                    f"Blocked connection to {host}: resolves to a private or reserved address."
-                )
-        return results
+        safe = [entry for entry in results if not is_blocked_ip(entry["host"])]
+        if not safe:
+            raise SSRFError(
+                f"Blocked connection to {host}: resolves only to private or reserved addresses."
+            )
+        return safe
 
 
 def safe_session(**kwargs) -> aiohttp.ClientSession:

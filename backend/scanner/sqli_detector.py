@@ -1,47 +1,71 @@
-import aiohttp
-from utils.safe_http import safe_session
+"""Error-based SQL injection detection across discovered parameters.
+
+Read-only check: appends a single quote to each parameter and looks for
+database error messages leaking in the response. No data-modifying input is
+ever sent. Deeper (blind/time-based) testing is delegated to the nuclei
+engine, which uses vetted community templates instead of hand-written payloads.
+"""
+
+import re
 from typing import List
-from scanner.base import BaseScanner
+
 from api.schemas import Finding
+from scanner.base import BaseScanner
+from utils.attack_surface import UA, discover
+from utils.safe_http import safe_session
+
+SQL_ERRORS = re.compile(
+    r"SQL syntax|mysql_fetch|mysqli?_|MariaDB server version|ORA-\d{5}|PostgreSQL.*ERROR|"
+    r"pg_query\(|SQLite3?::|SQLITE_ERROR|unrecognized token:|Unclosed quotation mark|"
+    r"Microsoft OLE DB|ODBC SQL Server Driver|SQLSTATE\[|Incorrect syntax near|"
+    r"quoted string not properly terminated|syntax error at or near",
+    re.IGNORECASE,
+)
+
 
 class SQLiDetectorScanner(BaseScanner):
     name = "SQL Injection (SQLi) Detector"
-    description = "Detects database error exposure from malformed inputs."
+    description = "Flags database errors exposed when a quote is injected into discovered parameters."
+    timeout = 90
 
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
-        findings = []
-        payload = "'"
-        test_url = f"{url.rstrip('/')}/?id=1{payload}&search=test{payload}"
-        
-        sql_errors = [
-            "SQL syntax",
-            "mysql_fetch",
-            "ORA-01756",
-            "PostgreSQL query failed",
-            "SQLite3::",
-            "unrecognized token:"
-        ]
-        
-        try:
-            async with safe_session() as session:
-                async with session.get(test_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
-                    text = await response.text()
-                    
-                    for error in sql_errors:
-                        if error.lower() in text.lower():
-                            findings.append(self._make_finding(
-                                severity="critical",
-                                category="A03:2021 - Injection",
-                                finding="SQL Injection (Error-Based)",
-                                affected_url=test_url,
-                                description="The application returns database errors when special characters like quotes are injected into parameters.",
-                                potential_impact="Attackers could potentially read, modify, or delete database contents.",
-                                recommended_fix="Use parameterized queries (Prepared Statements) or ORMs. Never concatenate user input directly into SQL strings.",
-                                owasp_reference="A03:2021 - Injection",
-                                cwe_id="CWE-89",
-                                raw_data={"error_matched": error}
-                            ))
-                            break
-        except Exception:
-            pass
+        findings: List[Finding] = []
+        surface = await discover(url)
+        seen = set()
+
+        async with safe_session(headers=UA) as session:
+            for point in surface.points:
+                if point.param in seen:
+                    continue
+                test_url = point.build(point.original_value() + "'")
+                try:
+                    async with session.get(test_url, timeout=10) as resp:
+                        body = await resp.text(errors="ignore")
+                except Exception:
+                    continue
+                match = SQL_ERRORS.search(body)
+                if not match:
+                    continue
+                seen.add(point.param)
+                findings.append(self._make_finding(
+                    severity="critical",
+                    category="A03:2021 - Injection",
+                    finding="SQL Injection (Error-Based)",
+                    affected_url=test_url,
+                    description=(
+                        f"The '{point.param}' parameter returns a database error when a single quote is "
+                        "added, which means user input reaches the SQL layer unsanitised."
+                    ),
+                    potential_impact="An attacker could read or alter database contents.",
+                    recommended_fix=(
+                        "Use parameterised queries or an ORM. Never build SQL by concatenating user input, "
+                        "and disable detailed database errors in production."
+                    ),
+                    owasp_reference="A03:2021 - Injection",
+                    cwe_id="CWE-89",
+                    evidence=f"Parameter: {point.param}\nDatabase error matched: {match.group(0)}",
+                    confidence="High",
+                    status="Confirmed",
+                    raw_data={"param": point.param, "error_matched": match.group(0)},
+                ))
         return findings

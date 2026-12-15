@@ -85,6 +85,7 @@ DEEP_SCANNERS = STANDARD_SCANNERS + [
     "whois_analyzer",
     "favicon_hash",
     "social_osint",
+    "nuclei_engine",
 ]
 
 # --- SSRF Protection ---

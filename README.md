@@ -28,7 +28,10 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
   - Clickjacking Protection (X-Frame-Options)
   - DNS Zone Transfer (AXFR) & Subdomain Takeovers
   - Email Security (SPF, DMARC)
-  - Passive Injection Detection (XSS, SQLi, Open Redirect)
+  - Active Injection Testing (verified sites): crawls pages and forms, then
+    tests each parameter for error-based SQLi and reflected XSS with context
+    analysis (HTML / attribute / script)
+  - Deep CVE & misconfiguration detection via the optional **nuclei** engine
   - Form Input Validation
 - **Scan History & Diff:** Every rescan shows what changed since the last one (new issues, fixed issues, score change) and a score-over-time chart.
 - **AI Remediation Modal:** Get step-by-step fix guides and contextual explanations powered by Gemini.
@@ -38,6 +41,7 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
 ### 1. Prerequisites
 - Python 3.10+
 - Node.js 18+
+- (Optional) [nuclei](https://github.com/projectdiscovery/nuclei) on PATH for deep CVE detection
 
 ### 2. Backend Setup
 ```bash

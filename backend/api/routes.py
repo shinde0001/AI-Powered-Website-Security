@@ -325,6 +325,6 @@ async def health_check():
     return HealthResponse(
         status="healthy",
         version="1.0.0",
-        scanners_available=32,
+        scanners_available=38,
         gemini_configured=bool(GEMINI_API_KEY and GEMINI_API_KEY != "your-gemini-api-key-here"),
     )

@@ -23,6 +23,7 @@ from scanner.email_security import EmailSecurityScanner
 from scanner.subdomain_takeover import SubdomainTakeoverScanner
 from scanner.dns_subdomain import DNSSubdomainScanner
 from scanner.port_scanner import PortScanner
+from scanner.nuclei_engine import NucleiEngineScanner
 from scanner.http_methods import HTTPMethodsScanner
 from scanner.sensitive_exposure import SensitiveExposureScanner
 from scanner.robots_sitemap import RobotsSitemapScanner
@@ -84,6 +85,7 @@ SCANNER_REGISTRY: Dict[str, Type[BaseScanner]] = {
     "whois_analyzer": WHOISAnalyzerScanner,
     "favicon_hash": FaviconHashScanner,
     "social_osint": SocialOSINTScanner,
+    "nuclei_engine": NucleiEngineScanner,
 }
 
 class ScanOrchestrator:
@@ -123,7 +125,7 @@ class ScanOrchestrator:
                     # Run with timeout (Python 3.10 compatible)
                     results = await asyncio.wait_for(
                         scanner_instance.scan(self.url, self.hostname, self.ip),
-                        timeout=SCANNER_TIMEOUT_SECONDS
+                        timeout=getattr(scanner_instance, "timeout", SCANNER_TIMEOUT_SECONDS)
                     )
                     self.findings.extend(results)
                     self.completed.append(scanner_instance.name)

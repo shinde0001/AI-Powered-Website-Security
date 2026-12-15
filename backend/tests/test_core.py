@@ -189,3 +189,39 @@ def test_active_scan_requires_verification(verify_db, monkeypatch):
     verify_db._mark_verified("example.com", "file")
     r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
     assert r.status_code == 200
+
+
+# --- attack surface & nuclei parsing -----------------------------------------
+
+def test_injection_point_build():
+    from utils.attack_surface import InjectionPoint
+    p = InjectionPoint("https://ex.com/s", "q", (("q", "1"), ("page", "2")), "link")
+    built = p.build("X")
+    assert "q=X" in built and "page=2" in built
+    assert p.original_value() == "1"
+
+
+def test_nuclei_parses_jsonl_row():
+    from scanner.nuclei_engine import NucleiEngineScanner
+    row = {
+        "template-id": "CVE-2021-1234", "matched-at": "https://ex.com/x", "host": "ex.com",
+        "info": {"name": "Example CVE", "severity": "high",
+                 "classification": {"cwe-id": ["cwe-79"]}, "reference": "https://nvd"},
+    }
+    f = NucleiEngineScanner()._to_finding(row)
+    assert f.severity == "high" and f.cwe_id == "CWE-79"
+    assert f.status == "Confirmed" and "Example CVE" in f.finding
+
+
+def test_nuclei_unavailable_is_info():
+    from scanner.nuclei_engine import NucleiEngineScanner
+    f = NucleiEngineScanner()._unavailable()
+    assert f.severity == "info" and f.status == "Informational"
+
+
+def test_xss_context_detection():
+    from scanner.xss_detector import _context, MARKER
+    assert _context(f"<div>{MARKER}</div>", MARKER) == "html"
+    assert _context(f'<input value="{MARKER}">', MARKER) == "attribute"
+    assert _context(f"<script>var x='{MARKER}'</script>", MARKER) == "script"
+    assert _context("nothing here", MARKER) == "none"
