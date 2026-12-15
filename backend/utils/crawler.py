@@ -36,7 +36,7 @@ class WebCrawler:
                     break
 
                 try:
-                    async with session.get(current_url, headers={"User-Agent": "SecureScan/1.0"}, timeout=self.timeout) as response:
+                    async with session.get(current_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=self.timeout) as response:
                         if response.status != 200:
                             continue
                             

@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -10,8 +11,8 @@ class CORSCheckerScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            headers = {"Origin": "https://evil.com", "User-Agent": "SecureScan/1.0"}
-            async with aiohttp.ClientSession() as session:
+            headers = {"Origin": "https://evil.com", "User-Agent": "ParthAI-Scanner/1.0"}
+            async with safe_session() as session:
                 async with session.get(url, headers=headers, allow_redirects=True, timeout=10) as response:
                     cors_origin = response.headers.get("Access-Control-Allow-Origin", "")
                     

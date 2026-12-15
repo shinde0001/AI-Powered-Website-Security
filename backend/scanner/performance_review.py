@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 import time
 from typing import List
 from scanner.base import BaseScanner
@@ -12,8 +13,8 @@ class PerformanceReviewScanner(BaseScanner):
         findings = []
         try:
             start_time = time.time()
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url, headers={"User-Agent": "SecureScan/1.0", "Accept-Encoding": "gzip, deflate, br"}, timeout=15) as response:
+            async with safe_session() as session:
+                async with session.get(url, headers={"User-Agent": "ParthAI-Scanner/1.0", "Accept-Encoding": "gzip, deflate, br"}, timeout=15) as response:
                     ttfb = time.time() - start_time
                     
                     if ttfb > 3.0:

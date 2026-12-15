@@ -3,6 +3,7 @@ import re
 import datetime
 import hashlib
 import aiohttp
+from utils.safe_http import safe_session
 from api.schemas import ScanResultsResponse, Finding
 from scanner.whois_analyzer import WHOISAnalyzerScanner
 
@@ -18,7 +19,7 @@ class EmailOSINTOrchestrator:
         url = f"https://en.gravatar.com/{email_hash}.json"
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5) as response:
                     if response.status == 200:
                         data = await response.json()
@@ -67,7 +68,7 @@ class EmailOSINTOrchestrator:
         }
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
                 
                 # Check GitHub
@@ -245,7 +246,7 @@ class EmailOSINTOrchestrator:
             breaches_found = []
             try:
                 xon_url = f"https://api.xposedornot.com/v1/check-email/{self.email}"
-                async with aiohttp.ClientSession() as session:
+                async with safe_session() as session:
                     async with session.get(xon_url, timeout=5) as r:
                         if r.status == 200:
                             data = await r.json()

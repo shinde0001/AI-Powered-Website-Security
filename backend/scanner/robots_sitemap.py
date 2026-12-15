@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -12,8 +13,8 @@ class RobotsSitemapScanner(BaseScanner):
         base_url = url.rstrip('/')
         
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(f"{base_url}/robots.txt", headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+            async with safe_session() as session:
+                async with session.get(f"{base_url}/robots.txt", headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     if response.status == 200:
                         text = await response.text()
                         lines = text.splitlines()

@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from bs4 import BeautifulSoup
 import re
 from typing import List
@@ -12,8 +13,8 @@ class DependencyVulnScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+            async with safe_session() as session:
+                async with session.get(url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     text = await response.text()
                     
                     match = re.search(r'jquery[/-]([12]\.\d+\.\d+)\.min\.js', text)

@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from bs4 import BeautifulSoup
 from typing import List
 from scanner.base import BaseScanner
@@ -17,10 +18,10 @@ class InputValidatorScanner(BaseScanner):
         pages_to_scan = await crawler.crawl(url)
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 for page_url in pages_to_scan:
                     try:
-                        async with session.get(page_url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+                        async with session.get(page_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                             if response.status != 200:
                                 continue
                             

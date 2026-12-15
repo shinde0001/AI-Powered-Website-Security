@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -14,8 +15,8 @@ class XSSDetectorScanner(BaseScanner):
         test_url = f"{url.rstrip('/')}/?search={probe}&q={probe}&query={probe}"
         
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(test_url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+            async with safe_session() as session:
+                async with session.get(test_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     content_type = response.headers.get("Content-Type", "")
                     if "text/html" not in content_type:
                         return findings

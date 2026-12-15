@@ -31,17 +31,11 @@ _URL_REGEX = re.compile(
     r"(?:/[^\s]*)?$"
 )
 
-# Private IP networks to block
-_PRIVATE_NETWORKS = [
-    ipaddress.ip_network("127.0.0.0/8"),
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("169.254.0.0/16"),
-    ipaddress.ip_network("0.0.0.0/8"),
-    ipaddress.ip_network("::1/128"),
-    ipaddress.ip_network("fd00::/8"),
-    ipaddress.ip_network("fe80::/10"),
+# Ranges not fully covered by the ipaddress module's built-in flags
+_EXTRA_BLOCKED_NETWORKS = [
+    ipaddress.ip_network("100.64.0.0/10"),  # carrier-grade NAT
+    ipaddress.ip_network("192.0.0.0/24"),   # IETF protocol assignments
+    ipaddress.ip_network("198.18.0.0/15"),  # benchmarking
 ]
 
 
@@ -92,26 +86,48 @@ def validate_url(url: str) -> str:
 def resolve_and_validate_ip(hostname: str) -> str:
     """Resolve hostname to IP and validate it's not private. Returns pinned IP."""
     try:
-        ip_str = socket.gethostbyname(hostname)
+        infos = socket.getaddrinfo(hostname, None)
     except socket.gaierror:
         raise ValidationError(f"Could not resolve hostname: {hostname}")
 
-    ip = ipaddress.ip_address(ip_str)
-    if _is_private_ip(ip):
+    addresses = {info[4][0] for info in infos}
+    if not addresses or any(is_blocked_ip(a) for a in addresses):
         raise SSRFError(
             "The hostname resolves to a private IP address. "
             "This could be a DNS rebinding attack."
         )
 
-    return ip_str
+    ipv4 = sorted(a for a in addresses if ":" not in a)
+    return ipv4[0] if ipv4 else sorted(addresses)[0]
 
 
-def _is_private_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """Check if an IP address falls within blocked private ranges."""
-    for network in _PRIVATE_NETWORKS:
-        if ip in network:
-            return True
-    return False
+def is_blocked_ip(ip) -> bool:
+    """True if the address is private, loopback, link-local, reserved or otherwise non-public.
+
+    Accepts a string or ip_address object. IPv4-mapped IPv6 addresses
+    (e.g. ::ffff:127.0.0.1) are unwrapped and checked as IPv4.
+    """
+    if isinstance(ip, str):
+        try:
+            ip = ipaddress.ip_address(ip.split("%", 1)[0])
+        except ValueError:
+            return True  # unparseable -> refuse
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+        or not ip.is_global
+    ):
+        return True
+    return any(ip in net for net in _EXTRA_BLOCKED_NETWORKS)
+
+
+_is_private_ip = is_blocked_ip
 
 
 def extract_hostname(url: str) -> str:

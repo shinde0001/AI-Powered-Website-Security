@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 import asyncio
 from typing import List
 from scanner.base import BaseScanner
@@ -24,8 +25,8 @@ class SensitiveExposureScanner(BaseScanner):
         async def check_path(path: str, desc: str):
             try:
                 target_url = f"{base_url}{path}"
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(target_url, headers={"User-Agent": "SecureScan/1.0"}, allow_redirects=False, timeout=5) as response:
+                async with safe_session() as session:
+                    async with session.get(target_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, allow_redirects=False, timeout=5) as response:
                         if response.status == 200:
                             content_type = response.headers.get("Content-Type", "")
                             if "text/html" not in content_type.lower():

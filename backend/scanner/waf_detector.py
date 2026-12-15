@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -10,7 +11,7 @@ class WAFDetectorScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 async with session.get(url, timeout=10) as response:
                     headers = {k.lower(): v.lower() for k, v in response.headers.items()}
                     cookies = response.cookies

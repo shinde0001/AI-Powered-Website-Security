@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -10,9 +11,9 @@ class HTTPMethodsScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 # 1. OPTIONS request
-                async with session.options(url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+                async with session.options(url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     allowed = response.headers.get("Allow", "").upper()
                     if "TRACE" in allowed or "TRACK" in allowed:
                         findings.append(self._make_finding(
@@ -29,10 +30,10 @@ class HTTPMethodsScanner(BaseScanner):
                         
                 # 2. Try actual TRACE request if OPTIONS didn't explicitly say yes
                 if not allowed or "TRACE" not in allowed:
-                    async with session.request("TRACE", url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+                    async with session.request("TRACE", url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                         if response.status == 200:
                             body = await response.text()
-                            if "SecureScan/1.0" in body: # It echoed our headers
+                            if "ParthAI-Scanner/1.0" in body: # It echoed our headers
                                 findings.append(self._make_finding(
                                     severity="high",
                                     category="A05:2021 - Security Misconfiguration",

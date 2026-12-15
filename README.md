@@ -5,7 +5,7 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
 
 **Built with a "Secure-by-Design" Philosophy:**
 - **Stateless Architecture:** No database. User data exists only in memory for the duration of the scan.
-- **SSRF Protection:** Strict hostname validation, IP pinning, and rejection of internal network scanning (`127.0.0.1`, `10.0.0.0/8`, etc.).
+- **SSRF Protection:** Every outbound connection (including each redirect hop) is checked after DNS resolution and refused if it points to a private, loopback, link-local or reserved address. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks.
 - **Passive Scanning:** Scanners rely on headers, DNS records, and benign payloads to avoid disrupting target servers.
 - **Graceful AI Degradation:** If the Gemini API key is missing or rate-limited, the system gracefully degrades to standard scanner outputs.
 
@@ -18,7 +18,7 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
 ## Features
 
 - **3 Scan Scopes:** Quick (~30s), Standard (~2 min), Deep (~5 min).
-- **37 Active Scanners:**
+- **30+ Scanners:**
   - HTTP Headers (HSTS, Content-Type-Options)
   - SSL/TLS Analyzer (Certificates, outdated TLS)
   - CSP & CORS Configuration
@@ -48,19 +48,32 @@ cp .env.example .env
 # Edit .env and add your GEMINI_API_KEY
 ```
 
-Run the backend server:
+### 4. Run everything
+From the project root, one command starts both servers:
 ```bash
 python3 main.py
 ```
-*The API will be available at `http://localhost:8000`*
+*Dashboard: `http://localhost:5173` · API: `http://localhost:8000`*
+
+The scan store is in memory, so run the backend as a **single worker**.
+
+### Tests
+```bash
+cd backend
+python3 -m pytest tests
+```
 
 ### 3. Frontend Setup
 ```bash
 cd frontend
 npm install
-npm run dev
 ```
-*The dashboard will be available at `http://localhost:5173`*
+
+## OSINT Module
+
+The dashboard also includes hidden Email and Phone OSINT scan modes. They look up public information about an email address or phone number.
+
+**Use them only on identifiers you own or have explicit permission to investigate.** Profiling other people without consent may break privacy laws (GDPR, DPDP Act and others) and the terms of service of the sites queried.
 
 ## Disclaimer
 

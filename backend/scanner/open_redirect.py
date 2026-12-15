@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -13,10 +14,10 @@ class OpenRedirectScanner(BaseScanner):
         test_params = ["next", "redirect", "url", "returnTo"]
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 for param in test_params:
                     test_url = f"{url.rstrip('/')}/?{param}={payload}"
-                    async with session.get(test_url, headers={"User-Agent": "SecureScan/1.0"}, allow_redirects=False, timeout=5) as response:
+                    async with session.get(test_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, allow_redirects=False, timeout=5) as response:
                         if response.status in [301, 302, 307, 308]:
                             location = response.headers.get("Location", "")
                             if location == payload:

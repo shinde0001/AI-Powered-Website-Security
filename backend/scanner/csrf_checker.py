@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -10,8 +11,8 @@ class CSRFCheckerScanner(BaseScanner):
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         findings = []
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+            async with safe_session() as session:
+                async with session.get(url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     for name, morsel in response.cookies.items():
                         samesite = morsel.get("samesite", "").lower()
                         if not samesite or samesite == "none":

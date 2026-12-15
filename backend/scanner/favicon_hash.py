@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 import mmh3
 import codecs
 import base64
@@ -27,7 +28,7 @@ class FaviconHashScanner(BaseScanner):
         favicon_url = url.rstrip('/') + '/favicon.ico'
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 async with session.get(favicon_url, timeout=5) as response:
                     if response.status == 200:
                         content = await response.read()

@@ -28,3 +28,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local scan output / scratch files
+*.txt
+!requirements.txt
+*_results*.json
+scan_id*.txt

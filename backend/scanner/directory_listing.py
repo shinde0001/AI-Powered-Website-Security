@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -13,10 +14,10 @@ class DirectoryListingScanner(BaseScanner):
         test_dirs = ["/images/", "/assets/", "/css/", "/js/"]
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with safe_session() as session:
                 for directory in test_dirs:
                     target_url = f"{base_url}{directory}"
-                    async with session.get(target_url, headers={"User-Agent": "SecureScan/1.0"}, allow_redirects=True, timeout=5) as response:
+                    async with session.get(target_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, allow_redirects=True, timeout=5) as response:
                         if response.status == 200:
                             text = await response.text()
                             if "<title>Index of" in text or "<h1>Index of" in text or "[To Parent Directory]" in text:

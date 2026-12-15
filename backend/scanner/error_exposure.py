@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 from typing import List
 from scanner.base import BaseScanner
 from api.schemas import Finding
@@ -12,8 +13,8 @@ class ErrorExposureScanner(BaseScanner):
         try:
             # Trigger a 404 intentionally
             invalid_url = f"{url.rstrip('/')}/non_existent_page_for_security_scan_123"
-            async with aiohttp.ClientSession() as session:
-                async with session.get(invalid_url, headers={"User-Agent": "SecureScan/1.0"}, timeout=10) as response:
+            async with safe_session() as session:
+                async with session.get(invalid_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
                     text = await response.text()
                     
                     sensitive_keywords = ["Stack trace", "Exception in", "SyntaxError:", "Traceback (most recent call last)", "PDOException"]

@@ -1,4 +1,5 @@
 import aiohttp
+from utils.safe_http import safe_session
 import asyncio
 from typing import List
 from scanner.base import BaseScanner
@@ -16,8 +17,8 @@ class MisconfigDetectorScanner(BaseScanner):
         async def check_page(path: str):
             try:
                 target_url = f"{base_url}{path}"
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(target_url, headers={"User-Agent": "SecureScan/1.0"}, allow_redirects=False, timeout=5) as response:
+                async with safe_session() as session:
+                    async with session.get(target_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, allow_redirects=False, timeout=5) as response:
                         if response.status == 200:
                             text = (await response.text()).lower()
                             if "tomcat" in text or "xampp" in text or "default page" in text or "it works!" in text:

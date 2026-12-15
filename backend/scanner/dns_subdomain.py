@@ -53,8 +53,8 @@ class DNSSubdomainScanner(BaseScanner):
                     ))
                     
             # 3. Certificate Transparency OSINT (crt.sh)
-            import aiohttp
-            async with aiohttp.ClientSession() as session:
+            from utils.safe_http import safe_session
+            async with safe_session() as session:
                 crt_url = f"https://crt.sh/?q=%25.{base_domain}&output=json"
                 async with session.get(crt_url, timeout=10) as resp:
                     if resp.status == 200:
