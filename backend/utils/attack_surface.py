@@ -52,7 +52,17 @@ def _strip(url: str) -> str:
     return urlunparse((p.scheme, p.netloc, p.path or "/", "", "", ""))
 
 
+def _prune() -> None:
+    now = time.monotonic()
+    for k in [k for k, (t, _) in _cache.items() if now - t >= CACHE_TTL]:
+        _cache.pop(k, None)
+        lock = _locks.get(k)
+        if lock is not None and not lock.locked():
+            _locks.pop(k, None)
+
+
 async def discover(base_url: str, max_pages: int = 15, max_points: int = 12) -> Surface:
+    _prune()
     key = f"{base_url}|{max_pages}|{max_points}"
     lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:

@@ -41,32 +41,40 @@ class NucleiEngineScanner(BaseScanner):
             NUCLEI_BIN, "-u", url, "-jsonl", "-silent", "-no-color",
             "-rate-limit", RATE_LIMIT, "-timeout", "8", "-retries", "1",
             "-tags", TEMPLATE_TAGS, "-exclude-tags", "intrusive,dos,fuzz,brute-force",
-            "-disable-update-check",
+            "-disable-update-check", "-omit-raw",
         ]
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                limit=1024 * 1024,  # max size of one output line
             )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=RUN_TIMEOUT)
-        except asyncio.TimeoutError:
-            try:
-                proc.kill()
-            except Exception:
-                pass
-            return []
         except Exception:
             return [self._unavailable()]
 
         findings: List[Finding] = []
-        for line in stdout.decode(errors="ignore").splitlines():
-            line = line.strip()
-            if not line or len(findings) >= MAX_FINDINGS:
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            findings.append(self._to_finding(row))
+
+        async def collect():
+            # read one JSON line at a time, so output is never held in memory all at once
+            while len(findings) < MAX_FINDINGS:
+                try:
+                    line = await proc.stdout.readline()
+                except ValueError:  # a single line over the limit: skip it
+                    continue
+                if not line:
+                    break
+                try:
+                    findings.append(self._to_finding(json.loads(line)))
+                except (json.JSONDecodeError, AttributeError):
+                    continue
+
+        try:
+            await asyncio.wait_for(collect(), timeout=RUN_TIMEOUT)
+        except asyncio.TimeoutError:
+            pass
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+            await proc.wait()
         return findings
 
     def _to_finding(self, row: dict) -> Finding:

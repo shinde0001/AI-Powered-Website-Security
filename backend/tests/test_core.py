@@ -225,3 +225,70 @@ def test_xss_context_detection():
     assert _context(f'<input value="{MARKER}">', MARKER) == "attribute"
     assert _context(f"<script>var x='{MARKER}'</script>", MARKER) == "script"
     assert _context("nothing here", MARKER) == "none"
+
+
+# --- memory limits ------------------------------------------------------------
+
+def test_response_body_is_capped(monkeypatch):
+    from aiohttp import web
+    import utils.safe_http as sh
+
+    monkeypatch.setattr(sh, "is_blocked_ip", lambda ip: False)  # allow localhost for this test
+    monkeypatch.setattr(sh, "MAX_BODY_BYTES", 1024 * 1024)
+
+    async def huge(request):
+        resp = web.StreamResponse()
+        await resp.prepare(request)
+        for _ in range(10):  # 10 MB total
+            await resp.write(b"A" * 1024 * 1024)
+        return resp
+
+    async def go():
+        app = web.Application()
+        app.router.add_get("/", huge)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        try:
+            async with sh.safe_session() as s:
+                async with s.get(f"http://127.0.0.1:{port}/") as r:
+                    body = await r.text()
+                    return len(body), getattr(r, "truncated", False)
+        finally:
+            await runner.cleanup()
+
+    size, truncated = asyncio.run(go())
+    assert size == 1024 * 1024 and truncated
+
+
+def test_scan_store_is_capped(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import api.routes as routes
+    from api.schemas import ScanResultsResponse, ScanStatus
+
+    monkeypatch.setattr(routes, "_active_scans", {})
+    monkeypatch.setattr(routes, "MAX_STORED_SCANS", 5)
+    now = datetime.now(timezone.utc)
+    for i in range(8):
+        routes._active_scans[f"s{i}"] = ScanResultsResponse(
+            scan_id=f"s{i}", status=ScanStatus.COMPLETED, target_url="https://ex.com",
+            scan_scope="quick", started_at=now - timedelta(minutes=10 - i),
+        )
+    routes._active_scans["running"] = ScanResultsResponse(
+        scan_id="running", status=ScanStatus.SCANNING, target_url="https://ex.com",
+        scan_scope="quick", started_at=now - timedelta(minutes=30),
+    )
+    routes.cleanup_old_scans()
+    assert len(routes._active_scans) < 5
+    assert "running" in routes._active_scans  # never drop a scan in progress
+    assert "s7" in routes._active_scans and "s0" not in routes._active_scans
+
+
+def test_crawler_cache_is_pruned(monkeypatch):
+    import utils.attack_surface as asf
+    monkeypatch.setattr(asf, "_cache", {"old": (0.0, asf.Surface())})
+    monkeypatch.setattr(asf, "_locks", {"old": asyncio.Lock()})
+    asf._prune()
+    assert asf._cache == {} and asf._locks == {}

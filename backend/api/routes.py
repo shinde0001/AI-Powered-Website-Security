@@ -33,6 +33,7 @@ router = APIRouter(prefix="/api")
 
 # In-memory scan store (zero persistence by design)
 _active_scans: dict[str, ScanResultsResponse] = {}
+MAX_STORED_SCANS = 200  # hard cap; oldest completed scans are dropped first
 
 def calculate_security_score(findings: list[Finding]) -> tuple[int, list[dict]]:
     score = 100
@@ -77,6 +78,13 @@ def cleanup_old_scans():
     ]
     for k in expired_keys:
         del _active_scans[k]
+    # enforce the cap: drop the oldest finished scans (never one still running)
+    if len(_active_scans) >= MAX_STORED_SCANS:
+        finished = sorted(
+            (v.started_at, k) for k, v in _active_scans.items() if v.status != ScanStatus.SCANNING
+        )
+        for _, k in finished[: len(_active_scans) - MAX_STORED_SCANS + 1]:
+            del _active_scans[k]
 
 async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     scan = _active_scans.get(scan_id)
@@ -259,6 +267,7 @@ async def start_scan(request: Request, body: ScanRequest, background_tasks: Back
 @router.get("/scan/{scan_id}/results", response_model=ScanResultsResponse)
 async def get_scan_results(scan_id: str):
     """Get completed scan results."""
+    cleanup_old_scans()
     scan = _active_scans.get(scan_id)
     if not scan:
         return JSONResponse(
