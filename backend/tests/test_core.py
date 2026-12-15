@@ -288,7 +288,9 @@ def test_scan_store_is_capped(monkeypatch):
 
 def test_crawler_cache_is_pruned(monkeypatch):
     import utils.attack_surface as asf
-    monkeypatch.setattr(asf, "_cache", {"old": (0.0, asf.Surface())})
+    import time
+    stale = time.monotonic() - asf.CACHE_TTL - 1  # older than the TTL, on any machine
+    monkeypatch.setattr(asf, "_cache", {"old": (stale, asf.Surface())})
     monkeypatch.setattr(asf, "_locks", {"old": asyncio.Lock()})
     asf._prune()
     assert asf._cache == {} and asf._locks == {}
