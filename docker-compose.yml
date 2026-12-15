@@ -6,6 +6,8 @@ services:
         required: false
     environment:
       FRONTEND_ORIGIN: http://localhost:8080
+    volumes:
+      - history-data:/app/data
     restart: unless-stopped
 
   frontend:
@@ -15,3 +17,6 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  history-data:

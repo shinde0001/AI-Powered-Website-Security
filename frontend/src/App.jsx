@@ -9,6 +9,7 @@ import './components/ScanProgress.css';
 import './components/ResultCard.css';
 import './components/ResultsList.css';
 import './components/SolutionModal.css';
+import './components/ScanHistory.css';
 import DisclaimerPopup from './components/DisclaimerPopup';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -17,6 +18,7 @@ import ScanScopeSelector from './components/ScanScopeSelector';
 import ScanProgress from './components/ScanProgress';
 import ResultsList from './components/ResultsList';
 import SolutionModal from './components/SolutionModal';
+import ScanHistory from './components/ScanHistory';
 import { startScan } from './services/api';
 
 function App() {
@@ -106,6 +108,10 @@ function App() {
                 scope={scanScope}
                 onComplete={handleScanComplete}
               />
+            )}
+
+            {!activeScanId && scanResult && ['quick', 'standard', 'deep'].includes(scanResult.scan_scope) && (
+              <ScanHistory results={scanResult} />
             )}
 
             {!activeScanId && scanResult && (

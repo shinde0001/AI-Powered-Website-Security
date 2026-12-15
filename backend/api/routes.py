@@ -1,5 +1,6 @@
 """API route definitions for the security dashboard."""
 
+import asyncio
 import uuid
 from datetime import datetime, timezone
 
@@ -15,7 +16,9 @@ from api.schemas import (
     ScanStatus,
     SolutionResponse,
     Finding,
+    HistoryEntry,
 )
+from utils import history
 from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import ScanOrchestrator
@@ -94,6 +97,15 @@ async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     score, breakdown = calculate_security_score(orchestrator.findings)
     scan.security_score = score
     scan.score_breakdown = breakdown
+
+    try:
+        scan.comparison = await asyncio.to_thread(
+            history.save_and_compare,
+            scan_id, hostname, scope.value, score, start_time,
+            [f.model_dump() for f in orchestrator.findings],
+        )
+    except Exception as exc:  # history must never break a scan
+        print(f"[history] could not save scan: {exc}")
 
 
 @router.post("/scan/email", response_model=ScanResponse)
@@ -244,6 +256,17 @@ async def get_scan_results(scan_id: str):
             ).model_dump(),
         )
     return scan
+
+
+@router.get("/history", response_model=list[HistoryEntry])
+@limiter.limit("30/minute")
+async def get_scan_history(request: Request, url: str, scope: str | None = None):
+    """Score history for a website (newest last)."""
+    try:
+        hostname = extract_hostname(validate_url(url))
+    except (ValidationError, SSRFError) as exc:
+        return JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
+    return await asyncio.to_thread(history.get_history, hostname, scope)
 
 
 @router.post("/solution", response_model=SolutionResponse)

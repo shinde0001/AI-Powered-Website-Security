@@ -34,3 +34,6 @@ Thumbs.db
 !requirements.txt
 *_results*.json
 scan_id*.txt
+
+# Scan history database
+backend/data/

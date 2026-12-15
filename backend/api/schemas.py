@@ -108,6 +108,15 @@ class ScanResultsResponse(BaseModel):
     scanners_completed: list[str] = Field(default_factory=list)
     scanners_failed: list[str] = Field(default_factory=list)
     scanners_skipped: list[str] = Field(default_factory=list)
+    comparison: dict[str, Any] | None = None
+
+
+class HistoryEntry(BaseModel):
+    scan_id: str
+    scope: str
+    score: int
+    total: int
+    started_at: datetime
 
 
 class SolutionResponse(BaseModel):

@@ -1,0 +1,205 @@
+.history-container {
+  margin-top: var(--space-xl);
+  padding: var(--space-lg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  text-align: left;
+}
+
+.history-first {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.history-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.history-header h3 {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.history-since {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-md);
+}
+
+.history-stat {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+}
+
+.history-stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.trend-up .history-stat-value { color: var(--severity-low); }
+.trend-down .history-stat-value { color: var(--severity-critical); }
+
+.history-stat-label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.history-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.history-issues h4 {
+  margin: 0 0 var(--space-sm);
+  color: var(--text-primary);
+}
+
+.history-issues-new h4 { color: var(--severity-high); }
+.history-issues-fixed h4 { color: var(--severity-low); }
+
+.history-issues ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-issues li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 6px 0;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.history-sev {
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.history-sev.sev-critical { color: var(--severity-critical); background: var(--severity-critical-bg); }
+.history-sev.sev-high { color: var(--severity-high); background: var(--severity-high-bg); }
+.history-sev.sev-medium { color: var(--severity-medium); background: var(--severity-medium-bg); }
+.history-sev.sev-low { color: var(--severity-low); background: var(--severity-low-bg); }
+
+.history-chart-title {
+  margin: var(--space-lg) 0 var(--space-sm);
+  color: var(--text-primary);
+}
+
+.history-chart {
+  position: relative;
+}
+
+.history-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.history-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.history-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.history-line {
+  fill: none;
+  stroke: var(--accent-cyan);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.history-dot {
+  fill: var(--accent-cyan);
+  stroke: var(--bg-secondary);
+  stroke-width: 2;
+  transition: r 0.15s;
+}
+
+.history-crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.history-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.history-endlabel {
+  fill: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.history-tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.history-tooltip strong {
+  color: var(--text-primary);
+}
+
+.history-table {
+  margin-top: var(--space-sm);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.history-table summary {
+  cursor: pointer;
+}
+
+.history-table table {
+  width: 100%;
+  margin-top: var(--space-sm);
+  border-collapse: collapse;
+}
+
+.history-table th,
+.history-table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}

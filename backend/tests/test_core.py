@@ -99,3 +99,30 @@ def test_score_pass_and_info_free():
 
 def test_score_floor_zero():
     assert calculate_security_score([_f("critical", "Confirmed")] * 10)[0] == 0
+
+
+# --- history ----------------------------------------------------------------
+
+def test_history_diff(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from utils import history
+
+    monkeypatch.setattr(history, "DB_PATH", tmp_path / "h.db")
+    monkeypatch.setattr(history, "HISTORY_ENABLED", True)
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def fd(name, sev="high", status="Confirmed"):
+        return {"scanner_name": "s", "finding": name, "severity": sev, "status": status}
+
+    first = history.save_and_compare("a", "ex.com", "quick", 70, t0, [fd("A"), fd("B"), fd("ok", status="Pass")])
+    assert first is None  # nothing to compare with yet
+
+    cmp = history.save_and_compare("b", "ex.com", "quick", 80, t0 + timedelta(days=1), [fd("B"), fd("C", "low")])
+    assert [f["finding"] for f in cmp["new_issues"]] == ["C"]
+    assert [f["finding"] for f in cmp["fixed_issues"]] == ["A"]
+    assert cmp["unchanged_count"] == 1
+    assert cmp["score_change"] == 10
+
+    # a different scope is tracked separately
+    assert history.save_and_compare("c", "ex.com", "deep", 50, t0, []) is None
+    assert [h["score"] for h in history.get_history("ex.com", "quick")] == [70, 80]

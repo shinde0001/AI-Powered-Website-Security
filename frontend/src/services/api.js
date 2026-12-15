@@ -68,3 +68,14 @@ export async function checkHealth() {
   const res = await fetch(`${API_BASE}/health`);
   return res.json();
 }
+
+/**
+ * Score history for a website (oldest first).
+ */
+export async function getHistory(url, scope) {
+  const params = new URLSearchParams({ url });
+  if (scope) params.set('scope', scope);
+  const res = await fetch(`${API_BASE}/history?${params}`);
+  if (!res.ok) return [];
+  return res.json();
+}

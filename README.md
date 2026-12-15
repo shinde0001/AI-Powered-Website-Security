@@ -6,7 +6,7 @@
 Parth.AI is a high-performance, stateless web security dashboard built with FastAPI, React (Vite), and Google Gemini. It empowers developers and security engineers to passively scan domains for common security misconfigurations and instantly receive AI-generated remediation guidance.
 
 **Built with a "Secure-by-Design" Philosophy:**
-- **Stateless Architecture:** No database. User data exists only in memory for the duration of the scan.
+- **Minimal Data:** Live scan results stay in memory. Only a small summary of each website scan (score and issue titles) goes to a local SQLite file for history. OSINT scans are never stored. Set `HISTORY_ENABLED=0` to turn history off.
 - **SSRF Protection:** Every outbound connection (including each redirect hop) is checked after DNS resolution and refused if it points to a private, loopback, link-local or reserved address. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks.
 - **Passive Scanning:** Scanners rely on headers, DNS records, and benign payloads to avoid disrupting target servers.
 - **Graceful AI Degradation:** If the Gemini API key is missing or rate-limited, the system gracefully degrades to standard scanner outputs.
@@ -30,6 +30,7 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
   - Email Security (SPF, DMARC)
   - Passive Injection Detection (XSS, SQLi, Open Redirect)
   - Form Input Validation
+- **Scan History & Diff:** Every rescan shows what changed since the last one (new issues, fixed issues, score change) and a score-over-time chart.
 - **AI Remediation Modal:** Get step-by-step fix guides and contextual explanations powered by Gemini.
 
 ## Getting Started
