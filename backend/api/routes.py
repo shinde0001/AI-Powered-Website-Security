@@ -25,13 +25,13 @@ from api.schemas import (
 from utils import history, verification
 from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
-from scanner.orchestrator import ScanOrchestrator
+from scanner.orchestrator import SCANNER_REGISTRY, ScanOrchestrator
 from ai.gemini import get_remediation_guidance
 from config import GEMINI_CONFIGURED, SCORE_PENALTY_CRITICAL, SCORE_PENALTY_HIGH, SCORE_PENALTY_MEDIUM, SCORE_PENALTY_LOW, SCORE_PENALTY_INFO
 
 router = APIRouter(prefix="/api")
 
-# In-memory scan store (zero persistence by design)
+# In-memory store of live scan results (expire after 1 hour; only summaries go to history)
 _active_scans: dict[str, ScanResultsResponse] = {}
 MAX_STORED_SCANS = 200  # hard cap; oldest completed scans are dropped first
 
@@ -274,7 +274,7 @@ async def get_scan_results(scan_id: str):
             status_code=404,
             content=ErrorResponse(
                 error="Not Found",
-                detail="Scan not found. Scans are not stored permanently.",
+                detail="Scan not found. Scan results expire after one hour.",
             ).model_dump(),
         )
     return scan
@@ -334,6 +334,6 @@ async def health_check():
     return HealthResponse(
         status="healthy",
         version="1.0.0",
-        scanners_available=38,
+        scanners_available=len(SCANNER_REGISTRY),
         gemini_configured=GEMINI_CONFIGURED,
     )

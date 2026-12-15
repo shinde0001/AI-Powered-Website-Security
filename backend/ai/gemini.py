@@ -38,7 +38,7 @@ async def get_remediation_guidance(finding: Finding) -> SolutionResponse:
     client = genai.Client(api_key=GEMINI_API_KEY)
 
     prompt = f"""
-    You are an expert cybersecurity advisor. Your task is to provide clear, actionable, and educational remediation guidance for a specific security vulnerability found during a passive website scan.
+    You are an expert cybersecurity advisor. Your task is to provide clear, actionable, and educational remediation guidance for a specific security vulnerability found during a website security scan.
     
     IMPORTANT RULES:
     1. NEVER provide exploiting instructions.

@@ -3,24 +3,24 @@
 ![CI](https://github.com/shinde0001/AI-Powered-Website-Security/actions/workflows/ci.yml/badge.svg)
 
 [Parth.AI Dashboard]<img width="1834" height="952" alt="Screenshot from 2026-08-05 15-35-01" src="https://github.com/user-attachments/assets/248ef282-db79-449b-aabd-1db96b7aba55" />
-Parth.AI is a high-performance, stateless web security dashboard built with FastAPI, React (Vite), and Google Gemini. It empowers developers and security engineers to passively scan domains for common security misconfigurations and instantly receive AI-generated remediation guidance.
+Parth.AI is a web security dashboard built with FastAPI, React (Vite) and Google Gemini. It scans websites for common vulnerabilities and misconfigurations: passively on any site, and with active tests on sites you have verified you own. It gives AI-generated remediation guidance for every finding.
 
 **Built with a "Secure-by-Design" Philosophy:**
 - **Minimal Data:** Live scan results stay in memory. Only a small summary of each website scan (score and issue titles) goes to a local SQLite file for history. OSINT scans are never stored. Set `HISTORY_ENABLED=0` to turn history off.
-- **SSRF Protection:** Every outbound connection (including each redirect hop) is checked after DNS resolution and refused if it points to a private, loopback, link-local or reserved address. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks.
+- **SSRF Protection:** Every HTTP request the built-in scanners make (including each redirect hop) is checked after DNS resolution and only connects to public addresses, never private, loopback, link-local or reserved ones. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks. Response bodies are capped at 2 MB.
 - **Passive vs Active:** Quick scans are passive and work on any site. Standard and Deep scans send safe test payloads and probe ports and paths, so they require **proof of ownership**: a `/.well-known/parthai-verify.txt` file or a `parthai-verify=` DNS TXT record. Verification lasts 30 days. Set `VERIFY_REQUIRED=0` only for local testing.
-- **Graceful AI Degradation:** If the Gemini API key is missing or rate-limited, the system gracefully degrades to standard scanner outputs.
+- **Graceful AI Degradation:** If the Gemini API key is missing or a Gemini request fails, the fix guide falls back to the scanner's own recommendations.
 
 ## Architecture & Tech Stack
 
 - **Backend:** FastAPI, `aiohttp` for async requests, `dnspython` for async DNS resolution.
 - **Frontend:** React + Vite, Custom CSS Design System (Glassmorphism, severity-coded tokens).
-- **AI Integration:** `google-genai` Python SDK utilizing `gemini-2.5-flash` for blazing-fast remediation insights.
+- **AI Integration:** `google-genai` Python SDK using the `gemini-flash-lite-latest` model for remediation guidance.
 
 ## Features
 
-- **3 Scan Scopes:** Quick (~30s), Standard (~2 min), Deep (~5 min).
-- **30+ Scanners:**
+- **3 Scan Scopes:** Quick (5 scanners, passive), Standard (16 scanners, active) and Deep (all 38 scanners, active).
+- **Scanners include:**
   - HTTP Headers (HSTS, Content-Type-Options)
   - SSL/TLS Analyzer (Certificates, outdated TLS)
   - CSP & CORS Configuration
@@ -51,8 +51,14 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 # Configure your API key
-cp .env.example .env
+cp ../.env.example .env
 # Edit .env and add your GEMINI_API_KEY
+```
+
+### 3. Frontend Setup
+```bash
+cd frontend
+npm install
 ```
 
 ### 4. Run everything
@@ -69,18 +75,13 @@ The scan store is in memory, so run the backend as a **single worker**.
 cp .env.example backend/.env   # add your GEMINI_API_KEY
 docker compose up --build
 ```
-*Open `http://localhost:8080`. nginx serves the dashboard and forwards `/api` to the backend.*
+*Open `http://localhost:8080`. nginx serves the dashboard and forwards `/api` to the backend. The Docker image does not include nuclei.*
 
 ### Tests
 ```bash
 cd backend
+pip install pytest httpx
 python3 -m pytest tests
-```
-
-### 3. Frontend Setup
-```bash
-cd frontend
-npm install
 ```
 
 ## OSINT Module

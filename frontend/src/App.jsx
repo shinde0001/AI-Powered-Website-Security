@@ -148,7 +148,7 @@ function App() {
         <section className="security-disclaimer container">
           <div className="disclaimer-box glass">
             <p>
-              <strong>🛡️ Enterprise Passive Vulnerability Assessment</strong>
+              <strong>🛡️ Passive &amp; Active Vulnerability Assessment</strong>
             </p>
             <p>
               This dashboard provides comprehensive analysis based on OWASP Top 10 standards. 

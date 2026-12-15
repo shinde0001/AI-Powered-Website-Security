@@ -21,7 +21,7 @@ const SCOPES = [
     id: 'deep',
     icon: '🛡️',
     label: 'Deep Scan',
-    desc: '37 scanners • ~5 min',
+    desc: '38 scanners • ~5 min',
     mode: 'active',
   },
 ];

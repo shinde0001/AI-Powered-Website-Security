@@ -1,4 +1,4 @@
-"""Base scanner interface — all 32 scanners inherit from this."""
+"""Base scanner interface — every scanner inherits from this."""
 
 from abc import ABC, abstractmethod
 from typing import Any
