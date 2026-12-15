@@ -19,7 +19,7 @@ GEMINI_MODEL = "gemini-flash-lite-latest"
 # --- Server ---
 BACKEND_HOST = "0.0.0.0"
 BACKEND_PORT = 8000
-FRONTEND_ORIGIN = "http://localhost:5173"
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 
 # --- Scan Limits ---
 MAX_URL_LENGTH = 2048

@@ -1,5 +1,7 @@
 # Parth.AI — AI-Powered Website Security 🛡️
 
+![CI](https://github.com/shinde0001/AI-Powered-Website-Security/actions/workflows/ci.yml/badge.svg)
+
 [Parth.AI Dashboard]<img width="1834" height="952" alt="Screenshot from 2026-08-05 15-35-01" src="https://github.com/user-attachments/assets/248ef282-db79-449b-aabd-1db96b7aba55" />
 Parth.AI is a high-performance, stateless web security dashboard built with FastAPI, React (Vite), and Google Gemini. It empowers developers and security engineers to passively scan domains for common security misconfigurations and instantly receive AI-generated remediation guidance.
 
@@ -56,6 +58,13 @@ python3 main.py
 *Dashboard: `http://localhost:5173` · API: `http://localhost:8000`*
 
 The scan store is in memory, so run the backend as a **single worker**.
+
+### Run with Docker
+```bash
+cp .env.example backend/.env   # add your GEMINI_API_KEY
+docker compose up --build
+```
+*Open `http://localhost:8080`. nginx serves the dashboard and forwards `/api` to the backend.*
 
 ### Tests
 ```bash
