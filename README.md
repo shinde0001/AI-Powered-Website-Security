@@ -43,6 +43,7 @@ The scanner is built to be safe to run. **Passive** scans work on any public sit
 | **38 security checks** | Headers, TLS, cookies, CSP, CORS, clickjacking, DNS and subdomains, SPF/DMARC, open ports, exposed files, CMS and outdated software, and more |
 | **Active injection testing** | Crawls pages and GET forms, then tests each parameter for error-based SQL injection and reflected XSS, including *where* the input lands (HTML, attribute or script) |
 | **CVE detection** | Optional integration with the nuclei engine and its community templates |
+| **Attack paths** | Chains related findings into a multi-step attack story (e.g. XSS + no CSP + readable cookie → session theft) and names the one finding to fix first. Falls back to a rule-based analysis without AI |
 | **AI fix guides** | Gemini explains each finding and gives fix steps, best practices and references. Falls back to built-in guidance if AI is unavailable |
 | **Security score** | A 0–100 score with a transparent breakdown. Unconfirmed findings cost half the points of confirmed ones |
 | **Scan history & diff** | Every rescan shows new issues, fixed issues and the score change, plus a score-over-time chart |
@@ -170,6 +171,7 @@ Tokens are personal: each browser gets its own, so a verification only unlocks a
 | `POST` | `/api/verify/token` | 20/min | Get the verification token for a site |
 | `POST` | `/api/verify/check` | 10/min | Check the file or DNS record |
 | `POST` | `/api/solution` | 10/min | AI fix guide for one finding |
+| `GET` | `/api/scan/{id}/attack-paths` | 10/min | Chains the scan's findings into attack paths |
 | `GET` | `/api/health` | — | Service status |
 
 ## Security Design

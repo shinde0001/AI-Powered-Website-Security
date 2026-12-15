@@ -11,6 +11,7 @@ import './components/ResultsList.css';
 import './components/SolutionModal.css';
 import './components/ScanHistory.css';
 import './components/VerifyPanel.css';
+import './components/AttackPaths.css';
 import DisclaimerPopup from './components/DisclaimerPopup';
 import Header from './components/Header';
 import Footer from './components/Footer';

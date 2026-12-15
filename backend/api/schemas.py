@@ -132,6 +132,33 @@ class SolutionResponse(BaseModel):
     )
 
 
+class AttackStep(BaseModel):
+    """One finding's role in a chain."""
+    finding: str
+    role: str  # what this weakness contributes to the chain
+
+
+class AttackPath(BaseModel):
+    """A plausible chain of findings an attacker could combine."""
+    title: str
+    severity: Literal["critical", "high", "medium", "low"]
+    steps: list[AttackStep] = Field(default_factory=list)
+    narrative: str          # how the steps combine, in plain language
+    impact: str             # what an attacker gains at the end
+    priority_fix: str = ""  # the single finding to fix first to break the chain
+
+
+class AttackPathsResponse(BaseModel):
+    """Response for GET /api/scan/{id}/attack-paths."""
+    paths: list[AttackPath] = Field(default_factory=list)
+    generated_by: Literal["ai", "heuristic"] = "heuristic"
+    summary: str = ""
+    disclaimer: str = (
+        "AI-identified attack paths are hypotheses based on scanner findings, not "
+        "confirmed exploits. Verify each one before acting."
+    )
+
+
 class HealthResponse(BaseModel):
     """Response for GET /api/health."""
     status: str = "healthy"

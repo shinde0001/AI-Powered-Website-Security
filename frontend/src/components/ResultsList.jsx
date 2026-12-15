@@ -1,5 +1,6 @@
 import ResultCard from './ResultCard';
 import OSINTGraph from './OSINTGraph';
+import AttackPaths from './AttackPaths';
 import { generatePDFReport } from '../utils/pdfGenerator';
 
 export default function ResultsList({ results, onSolve }) {
@@ -71,6 +72,10 @@ export default function ResultsList({ results, onSolve }) {
 
       {results.scan_scope.includes('OSINT') && (
         <OSINTGraph results={results} />
+      )}
+
+      {!results.scan_scope.includes('OSINT') && (
+        <AttackPaths results={results} />
       )}
 
       <div className="scan-summary-section glass">

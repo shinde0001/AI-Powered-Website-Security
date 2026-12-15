@@ -1,6 +1,7 @@
 """Unit tests for URL validation, SSRF protection and scoring."""
 
 import asyncio
+import json
 import os
 import sys
 
@@ -309,3 +310,79 @@ def test_crawler_cache_is_pruned(monkeypatch):
     monkeypatch.setattr(asf, "_locks", {"old": asyncio.Lock()})
     asf._prune()
     assert asf._cache == {} and asf._locks == {}
+
+
+# --- attack paths -------------------------------------------------------------
+
+def _finding(name, severity="high", category="", status="Confirmed", desc=""):
+    from api.schemas import Finding
+    return Finding(
+        scanner_name="s", severity=severity, category=category or "A03:2021",
+        finding=name, affected_url="u", description=desc or name,
+        potential_impact="p", recommended_fix="r", owasp_reference="o", status=status,
+    )
+
+
+def test_attack_paths_heuristic_chains_xss_and_cookie(monkeypatch):
+    import ai.attack_paths as ap
+    monkeypatch.setattr(ap, "GEMINI_CONFIGURED", False)
+    findings = [
+        _finding("Reflected XSS (Unescaped Characters)", category="A03:2021 Injection"),
+        _finding("Cookie without HttpOnly flag", severity="medium", category="cookie security"),
+        _finding("Missing CSP header", severity="medium", category="content-security-policy"),
+    ]
+    res = asyncio.run(ap.get_attack_paths(findings))
+    assert res.generated_by == "heuristic"
+    assert any("session" in p.title.lower() for p in res.paths)
+    chain = next(p for p in res.paths if "session" in p.title.lower())
+    assert len(chain.steps) >= 2 and chain.priority_fix
+
+
+def test_attack_paths_need_two_findings(monkeypatch):
+    import ai.attack_paths as ap
+    monkeypatch.setattr(ap, "GEMINI_CONFIGURED", False)
+    res = asyncio.run(ap.get_attack_paths([_finding("Only one issue")]))
+    assert res.paths == []
+
+
+def test_attack_paths_info_and_pass_ignored(monkeypatch):
+    import ai.attack_paths as ap
+    monkeypatch.setattr(ap, "GEMINI_CONFIGURED", False)
+    findings = [
+        _finding("Server banner", severity="info", status="Informational"),
+        _finding("HSTS present", status="Pass"),
+    ]
+    res = asyncio.run(ap.get_attack_paths(findings))
+    assert res.paths == []
+
+
+def test_attack_paths_ai_drops_hallucinated_findings(monkeypatch):
+    import ai.attack_paths as ap
+
+    class FakeResp:
+        text = json.dumps({"summary": "s", "paths": [
+            {"title": "Real chain", "severity": "high",
+             "steps": [{"finding": "Reflected XSS", "role": "a"},
+                       {"finding": "Cookie without HttpOnly flag", "role": "b"}],
+             "narrative": "n", "impact": "i", "priority_fix": "Reflected XSS"},
+            {"title": "Hallucinated", "severity": "critical",
+             "steps": [{"finding": "Does Not Exist", "role": "x"},
+                       {"finding": "Also Fake", "role": "y"}],
+             "narrative": "n", "impact": "i"},
+        ]})
+
+    class FakeModels:
+        async def generate_content(self, **kw):
+            return FakeResp()
+
+    class FakeClient:
+        def __init__(self, **kw):
+            self.aio = type("A", (), {"models": FakeModels()})()
+
+    monkeypatch.setattr(ap, "GEMINI_CONFIGURED", True)
+    monkeypatch.setattr(ap, "GEMINI_API_KEY", "x")
+    monkeypatch.setattr(ap.genai, "Client", FakeClient)
+    findings = [_finding("Reflected XSS"), _finding("Cookie without HttpOnly flag", severity="medium")]
+    res = asyncio.run(ap.get_attack_paths(findings))
+    assert res.generated_by == "ai"
+    assert [p.title for p in res.paths] == ["Real chain"]  # fake-finding chain dropped

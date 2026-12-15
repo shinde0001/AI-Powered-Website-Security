@@ -15,6 +15,7 @@ from api.schemas import (
     ScanResultsResponse,
     ScanStatus,
     SolutionResponse,
+    AttackPathsResponse,
     Finding,
     HistoryEntry,
     VerifyInstructions,
@@ -27,6 +28,7 @@ from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import SCANNER_REGISTRY, ScanOrchestrator
 from ai.gemini import get_remediation_guidance
+from ai.attack_paths import get_attack_paths
 from config import GEMINI_CONFIGURED, SCORE_PENALTY_CRITICAL, SCORE_PENALTY_HIGH, SCORE_PENALTY_MEDIUM, SCORE_PENALTY_LOW, SCORE_PENALTY_INFO
 
 router = APIRouter(prefix="/api")
@@ -279,6 +281,20 @@ async def get_scan_results(scan_id: str):
             ).model_dump(),
         )
     return scan
+
+
+@router.get("/scan/{scan_id}/attack-paths", response_model=AttackPathsResponse)
+@limiter.limit("10/minute")
+async def get_attack_path_analysis(request: Request, scan_id: str):
+    """Chain a completed scan's findings into plausible multi-step attack paths."""
+    cleanup_old_scans()
+    scan = _active_scans.get(scan_id)
+    if not scan:
+        return JSONResponse(
+            status_code=404,
+            content=ErrorResponse(error="Not Found", detail="Scan not found. Scan results expire after one hour.").model_dump(),
+        )
+    return await get_attack_paths(scan.findings)
 
 
 @router.get("/history", response_model=list[HistoryEntry])

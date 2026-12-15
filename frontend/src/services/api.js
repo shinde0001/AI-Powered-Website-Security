@@ -105,3 +105,17 @@ async function postJSON(path, body) {
  */
 export const getVerifyToken = (url) => postJSON('/verify/token', { url });
 export const checkVerification = (url) => postJSON('/verify/check', { url });
+
+/**
+ * Attack-path analysis for a completed scan (chains of findings).
+ */
+export async function getAttackPaths(scanId) {
+  const res = await fetch(`${API_BASE}/scan/${scanId}/attack-paths`, {
+    headers: { 'X-Client-Id': clientId() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Unknown error' }));
+    throw new Error(err.detail || err.error || `Failed to load attack paths (${res.status})`);
+  }
+  return res.json();
+}
