@@ -10,6 +10,7 @@ import './components/ResultCard.css';
 import './components/ResultsList.css';
 import './components/SolutionModal.css';
 import './components/ScanHistory.css';
+import './components/VerifyPanel.css';
 import DisclaimerPopup from './components/DisclaimerPopup';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -19,6 +20,7 @@ import ScanProgress from './components/ScanProgress';
 import ResultsList from './components/ResultsList';
 import SolutionModal from './components/SolutionModal';
 import ScanHistory from './components/ScanHistory';
+import VerifyPanel from './components/VerifyPanel';
 import { startScan } from './services/api';
 
 function App() {
@@ -29,6 +31,7 @@ function App() {
   const [activeScanId, setActiveScanId] = useState(null);
   const [error, setError] = useState(null);
   const [selectedFinding, setSelectedFinding] = useState(null);
+  const [verifyUrl, setVerifyUrl] = useState(null);
 
   useEffect(() => {
     const accepted = localStorage.getItem('disclaimer_accepted');
@@ -49,6 +52,7 @@ function App() {
 
   const handleScan = async (url) => {
     setError(null);
+    setVerifyUrl(null);
     setScanResult(null);
     setActiveScanId(null);
     setScanning(true);
@@ -58,7 +62,11 @@ function App() {
       setActiveScanId(result.scan_id);
       sessionStorage.setItem('active_scan_id', result.scan_id);
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'verification_required') {
+        setVerifyUrl(url);
+      } else {
+        setError(err.message);
+      }
       setScanning(false);
     }
   };
@@ -100,6 +108,15 @@ function App() {
                 </div>
               )}
             </div>
+
+            {verifyUrl && !activeScanId && (
+              <VerifyPanel
+                url={verifyUrl}
+                scope={scanScope}
+                onVerified={() => handleScan(verifyUrl)}
+                onCancel={() => setVerifyUrl(null)}
+              />
+            )}
 
             {activeScanId && (
               <ScanProgress 

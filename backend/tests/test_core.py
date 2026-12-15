@@ -126,3 +126,66 @@ def test_history_diff(tmp_path, monkeypatch):
     # a different scope is tracked separately
     assert history.save_and_compare("c", "ex.com", "deep", 50, t0, []) is None
     assert [h["score"] for h in history.get_history("ex.com", "quick")] == [70, 80]
+
+
+# --- ownership verification ---------------------------------------------------
+
+@pytest.fixture
+def verify_db(tmp_path, monkeypatch):
+    from utils import history, verification
+    monkeypatch.setattr(history, "DB_PATH", tmp_path / "v.db")
+    monkeypatch.setattr(verification, "VERIFY_REQUIRED", True)
+    monkeypatch.delenv("VERIFY_SECRET", raising=False)
+    return verification
+
+
+def test_token_stable_and_per_host(verify_db):
+    v = verify_db
+    assert v.token_for("example.com") == v.token_for("EXAMPLE.com")
+    assert v.token_for("example.com") != v.token_for("other.com")
+    assert v.instructions("example.com")["dns_value"].startswith("parthai-verify=")
+
+
+def test_verify_check_and_expiry(verify_db, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    v = verify_db
+
+    async def no(h, t): return False
+    async def yes(h, t): return t == v.token_for(h)
+
+    monkeypatch.setattr(v, "_check_file", no)
+    monkeypatch.setattr(v, "_check_dns", no)
+    assert asyncio.run(v.check("example.com")) == {"verified": False, "method": None}
+    assert not v.is_verified("example.com")
+
+    monkeypatch.setattr(v, "_check_dns", yes)
+    assert asyncio.run(v.check("example.com")) == {"verified": True, "method": "dns"}
+    assert v.is_verified("example.com")
+
+    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+    with v._connect() as conn:
+        conn.execute("UPDATE verified_hosts SET verified_at=?", (old,))
+    assert not v.is_verified("example.com")
+
+
+def test_active_scan_requires_verification(verify_db, monkeypatch):
+    from fastapi.testclient import TestClient
+    import api.routes as routes
+    import main
+
+    monkeypatch.setattr(routes, "resolve_and_validate_ip", lambda h: "93.184.215.14")
+    async def fake_task(*a, **k):
+        return None
+    monkeypatch.setattr(routes, "run_scan_task", fake_task)
+    main.app.state.limiter.enabled = False
+    client = TestClient(main.app)
+
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
+    assert r.status_code == 403 and r.json()["error"] == "verification_required"
+
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "quick"})
+    assert r.status_code == 200
+
+    verify_db._mark_verified("example.com", "file")
+    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
+    assert r.status_code == 200

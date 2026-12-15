@@ -23,7 +23,9 @@ export async function startScan(url, scanScope = 'standard') {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Unknown error' }));
-    throw new Error(err.detail || err.error || `Scan failed (${res.status})`);
+    const error = new Error(err.detail || err.error || `Scan failed (${res.status})`);
+    error.code = err.error;
+    throw error;
   }
 
   return res.json();
@@ -79,3 +81,20 @@ export async function getHistory(url, scope) {
   if (!res.ok) return [];
   return res.json();
 }
+
+async function postJSON(path, body) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({ detail: 'Unknown error' }));
+  if (!res.ok) throw new Error(data.detail || data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+/**
+ * Ownership verification (unlocks active scans).
+ */
+export const getVerifyToken = (url) => postJSON('/verify/token', { url });
+export const checkVerification = (url) => postJSON('/verify/check', { url });

@@ -8,7 +8,7 @@ Parth.AI is a high-performance, stateless web security dashboard built with Fast
 **Built with a "Secure-by-Design" Philosophy:**
 - **Minimal Data:** Live scan results stay in memory. Only a small summary of each website scan (score and issue titles) goes to a local SQLite file for history. OSINT scans are never stored. Set `HISTORY_ENABLED=0` to turn history off.
 - **SSRF Protection:** Every outbound connection (including each redirect hop) is checked after DNS resolution and refused if it points to a private, loopback, link-local or reserved address. This blocks redirect-based SSRF, DNS rebinding and IPv4-mapped IPv6 tricks.
-- **Passive Scanning:** Scanners rely on headers, DNS records, and benign payloads to avoid disrupting target servers.
+- **Passive vs Active:** Quick scans are passive and work on any site. Standard and Deep scans send safe test payloads and probe ports and paths, so they require **proof of ownership**: a `/.well-known/parthai-verify.txt` file or a `parthai-verify=` DNS TXT record. Verification lasts 30 days. Set `VERIFY_REQUIRED=0` only for local testing.
 - **Graceful AI Degradation:** If the Gemini API key is missing or rate-limited, the system gracefully degrades to standard scanner outputs.
 
 ## Architecture & Tech Stack

@@ -94,3 +94,22 @@
     display: none;
   }
 }
+
+.scope-mode {
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.scope-mode-passive {
+  color: var(--severity-low);
+  background: var(--severity-low-bg);
+}
+
+.scope-mode-active {
+  color: var(--severity-medium);
+  background: var(--severity-medium-bg);
+}

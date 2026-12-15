@@ -119,6 +119,26 @@ class HistoryEntry(BaseModel):
     started_at: datetime
 
 
+class VerifyRequest(BaseModel):
+    url: str = Field(..., max_length=2048)
+
+
+class VerifyInstructions(BaseModel):
+    hostname: str
+    token: str
+    file_url: str
+    file_content: str
+    dns_name: str
+    dns_value: str
+    verified: bool = False
+
+
+class VerifyResult(BaseModel):
+    hostname: str
+    verified: bool
+    method: str | None = None
+
+
 class SolutionResponse(BaseModel):
     """Response for POST /api/solution — AI-generated remediation."""
     explanation: str

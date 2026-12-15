@@ -17,8 +17,12 @@ from api.schemas import (
     SolutionResponse,
     Finding,
     HistoryEntry,
+    VerifyInstructions,
+    VerifyRequest,
+    VerifyResult,
+    ScanScope,
 )
-from utils import history
+from utils import history, verification
 from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import ScanOrchestrator
@@ -219,6 +223,15 @@ async def start_scan(request: Request, body: ScanRequest, background_tasks: Back
             content=ErrorResponse(error="Blocked", detail=str(exc)).model_dump(),
         )
 
+    if body.scan_scope != ScanScope.QUICK and not await asyncio.to_thread(verification.is_verified, hostname):
+        return JSONResponse(
+            status_code=403,
+            content=ErrorResponse(
+                error="verification_required",
+                detail=f"{body.scan_scope.value.title()} scans send test payloads, so they need proof that you own {hostname}.",
+            ).model_dump(),
+        )
+
     scan_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
 
@@ -267,6 +280,36 @@ async def get_scan_history(request: Request, url: str, scope: str | None = None)
     except (ValidationError, SSRFError) as exc:
         return JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
     return await asyncio.to_thread(history.get_history, hostname, scope)
+
+
+def _hostname_or_error(url: str):
+    try:
+        return extract_hostname(validate_url(url)), None
+    except (ValidationError, SSRFError) as exc:
+        return None, JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
+
+
+@router.post("/verify/token", response_model=VerifyInstructions)
+@limiter.limit("20/minute")
+async def get_verify_token(request: Request, body: VerifyRequest):
+    """Get the token a site owner must publish to unlock active scans."""
+    hostname, err = _hostname_or_error(body.url)
+    if err:
+        return err
+    info = await asyncio.to_thread(verification.instructions, hostname)
+    info["verified"] = await asyncio.to_thread(verification.is_verified, hostname)
+    return info
+
+
+@router.post("/verify/check", response_model=VerifyResult)
+@limiter.limit("10/minute")
+async def check_verification(request: Request, body: VerifyRequest):
+    """Look for the token via the .well-known file or a DNS TXT record."""
+    hostname, err = _hostname_or_error(body.url)
+    if err:
+        return err
+    result = await verification.check(hostname)
+    return VerifyResult(hostname=hostname, **result)
 
 
 @router.post("/solution", response_model=SolutionResponse)
