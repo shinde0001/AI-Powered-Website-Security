@@ -47,6 +47,8 @@ The scanner is built to be safe to run. **Passive** scans work on any public sit
 | **AI fix guides** | Gemini explains each finding and gives fix steps, best practices and references. Falls back to built-in guidance if AI is unavailable |
 | **Security score** | A 0–100 score with a transparent breakdown. Unconfirmed findings cost half the points of confirmed ones |
 | **Scan history & diff** | Every rescan shows new issues, fixed issues and the score change, plus a score-over-time chart |
+| **Email OSINT** | Enter an email and get a full digital footprint: username found on 25+ platforms (with profile data), email registered on 120+ services (holehe), multi-source breach intelligence, DNS security analysis (MX/SPF/DMARC), PGP key lookup, Google ecosystem exposure, and corporate infrastructure mapping — all visualized on an interactive intelligence graph |
+| **Phone OSINT** | Phone number metadata extraction, carrier intelligence, SIM-swap risk assessment, line type analysis, and optional NumVerify enrichment |
 | **PDF reports** | Download a report of any scan |
 | **Ownership verification** | Active scans unlock only after a file or DNS-record check |
 
@@ -139,6 +141,8 @@ All settings are environment variables. Put them in `backend/.env` or set them i
 | `NUCLEI_BIN` | `nuclei` | Path to the nuclei binary |
 | `NUCLEI_TAGS` | `cve,misconfiguration,exposure,tech,ssl` | nuclei template tags to run |
 | `NUCLEI_RATE_LIMIT` | `40` | Maximum nuclei requests per second |
+| `HIBP_API_KEY` | — | Have I Been Pwned API key for richer breach data. Without it, XposedOrNot is used |
+| `NUMVERIFY_API_KEY` | — | NumVerify key for enhanced phone carrier intelligence |
 | `RELOAD` | `1` | Auto-reload the backend on code changes (development) |
 | `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend build setting: where the API lives |
 

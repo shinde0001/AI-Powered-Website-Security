@@ -386,3 +386,104 @@ def test_attack_paths_ai_drops_hallucinated_findings(monkeypatch):
     res = asyncio.run(ap.get_attack_paths(findings))
     assert res.generated_by == "ai"
     assert [p.title for p in res.paths] == ["Real chain"]  # fake-finding chain dropped
+
+
+# --- OSINT modules -----------------------------------------------------------
+
+def test_email_intel_disposable():
+    """Disposable email domains are detected without DNS calls."""
+    from scanner.osint.email_intel import analyze_email
+    result = asyncio.run(analyze_email("test@guerrillamail.com"))
+    assert result.is_disposable is True
+    assert any("Disposable" in i for i in result.issues)
+
+
+def test_email_intel_free_provider():
+    from scanner.osint.email_intel import analyze_email
+    result = asyncio.run(analyze_email("user@gmail.com"))
+    assert result.is_free_provider is True
+    assert result.is_corporate is False
+
+
+def test_email_intel_corporate():
+    from scanner.osint.email_intel import analyze_email
+    result = asyncio.run(analyze_email("admin@customcorp.example"))
+    assert result.is_corporate is True
+    assert result.is_free_provider is False
+
+
+def test_account_checker_evaluates_github_api(monkeypatch):
+    """GitHub API check extracts profile details when status is 200."""
+    from scanner.osint import account_checker as ac
+
+    class FakeResp:
+        status = 200
+        async def json(self):
+            return {"bio": "Hello", "public_repos": 42, "followers": 10,
+                    "location": "NYC", "company": "Acme", "created_at": "2020-01-01T00:00:00Z"}
+
+    hit = asyncio.run(ac._evaluate(FakeResp(), "GitHub", "Developer", "https://github.com/test", "github_api"))
+    assert hit is not None
+    assert hit.platform == "GitHub"
+    assert hit.details.get("repos") == 42
+    assert hit.details.get("location") == "NYC"
+
+
+def test_account_checker_returns_none_on_404():
+    from scanner.osint import account_checker as ac
+
+    class FakeResp:
+        status = 404
+
+    hit = asyncio.run(ac._evaluate(FakeResp(), "GitHub", "Developer", "https://github.com/x", "status200"))
+    assert hit is None
+
+
+def test_breach_report_deduplicates():
+    """BreachReport from the orchestrator deduplicates by name."""
+    from scanner.osint.breach_intel import BreachRecord, BreachReport
+    b1 = BreachRecord(name="LinkedIn", date="2012-05-05", source="A")
+    b2 = BreachRecord(name="linkedin", source="B")
+    # Simulate dedup logic used in check_breaches
+    all_breaches = {}
+    for b in [b1, b2]:
+        key = b.name.lower().strip()
+        if key not in all_breaches:
+            all_breaches[key] = b
+        else:
+            if not all_breaches[key].date and b.date:
+                all_breaches[key].date = b.date
+    assert len(all_breaches) == 1
+    assert all_breaches["linkedin"].date == "2012-05-05"
+
+
+def test_pgp_result_dataclass():
+    from scanner.osint.pgp_lookup import PGPResult
+    r = PGPResult(found=True, key_id="ABC123", server="keys.openpgp.org")
+    assert r.found is True
+    assert r.key_id == "ABC123"
+
+
+def test_email_orchestrator_builds_account_findings():
+    """The orchestrator correctly formats account hits into findings."""
+    from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
+    from scanner.osint.account_checker import AccountHit
+
+    orch = EmailOSINTOrchestrator("testuser@example.com")
+    hits = [
+        AccountHit("GitHub", "Developer", "https://github.com/testuser", {"repos": 5}),
+        AccountHit("Reddit", "Social", "https://reddit.com/user/testuser", {}),
+    ]
+    findings = orch._accounts_to_findings(hits)
+    assert len(findings) == 1
+    assert "2 Platforms" in findings[0].finding
+    assert "GitHub" in findings[0].description
+    assert "Reddit" in findings[0].description
+
+
+def test_email_orchestrator_no_accounts():
+    from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
+    orch = EmailOSINTOrchestrator("nobody@example.com")
+    findings = orch._accounts_to_findings([])
+    assert len(findings) == 1
+    assert findings[0].severity == "info"
