@@ -33,8 +33,8 @@ class APISecurityScanner(BaseScanner):
                                     cwe_id="CWE-285",
                                     raw_data={"path": path}
                                 ))
-            except Exception:
-                pass
+            except Exception as exc:
+                self.mark_incomplete(exc)
 
         tasks = [check_api(path) for path in api_paths]
         await asyncio.gather(*tasks)

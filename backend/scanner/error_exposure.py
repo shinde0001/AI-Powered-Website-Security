@@ -32,6 +32,6 @@ class ErrorExposureScanner(BaseScanner):
                                 raw_data={"trigger": "404 page", "keyword_found": keyword}
                             ))
                             break # One finding is enough for this
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

@@ -29,6 +29,8 @@ class SubdomainTakeoverScanner(BaseScanner):
                         cwe_id="CWE-610",
                         raw_data={"cname": target}
                     ))
-        except Exception:
-            pass
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            pass  # no CNAME record, so nothing to take over
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

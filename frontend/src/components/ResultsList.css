@@ -178,3 +178,8 @@
 .summary-list li:last-child {
   border-bottom: none;
 }
+
+.score-incomplete {
+  font-size: 0.85rem;
+  color: #ffb347;
+}

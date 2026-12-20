@@ -81,12 +81,12 @@ class ScanResultsResponse(BaseModel):
     completed_at: datetime | None = None
     duration_seconds: float | None = None
     total_findings: int = 0
-    security_score: int = 100
+    security_score: int | None = None  # None: not enough data for a score
+    error: str | None = None  # set when status is "failed"
     score_breakdown: list[dict[str, Any]] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     scanners_completed: list[str] = Field(default_factory=list)
     scanners_failed: list[str] = Field(default_factory=list)
-    scanners_skipped: list[str] = Field(default_factory=list)
     comparison: dict[str, Any] | None = None
 
 
@@ -96,26 +96,6 @@ class HistoryEntry(BaseModel):
     score: int
     total: int
     started_at: datetime
-
-
-class VerifyRequest(BaseModel):
-    url: str = Field(..., max_length=2048)
-
-
-class VerifyInstructions(BaseModel):
-    hostname: str
-    token: str
-    file_url: str
-    file_content: str
-    dns_name: str
-    dns_value: str
-    verified: bool = False
-
-
-class VerifyResult(BaseModel):
-    hostname: str
-    verified: bool
-    method: str | None = None
 
 
 class SolutionResponse(BaseModel):

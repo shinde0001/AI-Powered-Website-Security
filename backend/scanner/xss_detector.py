@@ -49,7 +49,8 @@ class XSSDetectorScanner(BaseScanner):
                         if "text/html" not in resp.headers.get("Content-Type", ""):
                             continue
                         body = await resp.text(errors="ignore")
-                except Exception:
+                except Exception as exc:
+                    self.mark_incomplete(exc)
                     continue
                 if MARKER not in body:
                     continue

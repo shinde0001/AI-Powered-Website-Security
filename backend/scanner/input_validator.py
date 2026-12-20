@@ -17,6 +17,8 @@ class InputValidatorScanner(BaseScanner):
         
         try:
             async with safe_session() as session:
+                if not pages_to_scan:
+                    self.mark_incomplete("no page could be loaded")
                 for page_url in pages_to_scan:
                     try:
                         async with session.get(page_url, headers={"User-Agent": "ParthAI-Scanner/1.0"}, timeout=10) as response:
@@ -67,9 +69,10 @@ class InputValidatorScanner(BaseScanner):
                                             status="Informational"
                                         ))
                                         break # One finding per form is enough
-                    except Exception:
+                    except Exception as exc:
+                        self.mark_incomplete(exc)
                         continue # Skip to next page on error
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
             
         return findings

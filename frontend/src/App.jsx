@@ -10,7 +10,6 @@ import './components/ResultCard.css';
 import './components/ResultsList.css';
 import './components/SolutionModal.css';
 import './components/ScanHistory.css';
-import './components/VerifyPanel.css';
 import './components/AttackPaths.css';
 import DisclaimerPopup from './components/DisclaimerPopup';
 import Header from './components/Header';
@@ -21,7 +20,7 @@ import ScanProgress from './components/ScanProgress';
 import ResultsList from './components/ResultsList';
 import SolutionModal from './components/SolutionModal';
 import ScanHistory from './components/ScanHistory';
-import VerifyPanel from './components/VerifyPanel';
+import OSINTResults from './components/OSINTResults';
 import { startScan } from './services/api';
 
 function App() {
@@ -32,7 +31,6 @@ function App() {
   const [activeScanId, setActiveScanId] = useState(null);
   const [error, setError] = useState(null);
   const [selectedFinding, setSelectedFinding] = useState(null);
-  const [verifyUrl, setVerifyUrl] = useState(null);
 
   useEffect(() => {
     const accepted = localStorage.getItem('disclaimer_accepted');
@@ -53,7 +51,6 @@ function App() {
 
   const handleScan = async (url) => {
     setError(null);
-    setVerifyUrl(null);
     setScanResult(null);
     setActiveScanId(null);
     setScanning(true);
@@ -63,11 +60,7 @@ function App() {
       setActiveScanId(result.scan_id);
       sessionStorage.setItem('active_scan_id', result.scan_id);
     } catch (err) {
-      if (err.code === 'verification_required') {
-        setVerifyUrl(url);
-      } else {
-        setError(err.message);
-      }
+      setError(err.message);
       setScanning(false);
     }
   };
@@ -76,6 +69,10 @@ function App() {
     setScanning(false);
     setActiveScanId(null);
     sessionStorage.removeItem('active_scan_id');
+    if (results.status === 'failed') {
+      setError(results.error || 'The scan failed. Please try again.');
+      return;
+    }
     setScanResult(results);
   }, []);
 
@@ -110,15 +107,6 @@ function App() {
               )}
             </div>
 
-            {verifyUrl && !activeScanId && (
-              <VerifyPanel
-                url={verifyUrl}
-                scope={scanScope}
-                onVerified={() => handleScan(verifyUrl)}
-                onCancel={() => setVerifyUrl(null)}
-              />
-            )}
-
             {activeScanId && (
               <ScanProgress 
                 scanId={activeScanId} 
@@ -132,14 +120,20 @@ function App() {
               <ScanHistory results={scanResult} />
             )}
 
-            {!activeScanId && scanResult && (
+            {/* OSINT scans (email / phone) → dedicated one-page report */}
+            {!activeScanId && scanResult && scanResult.scan_scope.includes('OSINT') && (
+              <OSINTResults results={scanResult} />
+            )}
+
+            {/* Website scans → original card list + AI solution modal */}
+            {!activeScanId && scanResult && !scanResult.scan_scope.includes('OSINT') && (
               <ResultsList results={scanResult} onSolve={setSelectedFinding} />
             )}
-            
+
             {selectedFinding && (
-              <SolutionModal 
-                finding={selectedFinding} 
-                onClose={() => setSelectedFinding(null)} 
+              <SolutionModal
+                finding={selectedFinding}
+                onClose={() => setSelectedFinding(null)}
               />
             )}
           </div>

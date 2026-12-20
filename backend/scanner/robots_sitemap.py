@@ -39,6 +39,6 @@ class RobotsSitemapScanner(BaseScanner):
                                 confidence="High",
                                 status="Informational"
                             ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

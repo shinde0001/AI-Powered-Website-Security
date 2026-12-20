@@ -21,7 +21,7 @@ export default function DisclaimerPopup({ onAccept }) {
               <span className="term-number">1</span>
               <p>
                 <strong>Authorized Assessments Only:</strong>{' '}
-                Only scan sites you own or have explicit permission to test. Standard and Deep scans require proof of ownership.
+                Only scan sites you own or have explicit permission to test.
               </p>
             </div>
 

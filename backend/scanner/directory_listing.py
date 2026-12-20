@@ -33,6 +33,6 @@ class DirectoryListingScanner(BaseScanner):
                                     raw_data={"directory": directory}
                                 ))
                                 break 
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

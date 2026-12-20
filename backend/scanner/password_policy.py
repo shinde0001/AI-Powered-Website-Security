@@ -31,6 +31,6 @@ class PasswordPolicyScanner(BaseScanner):
                                 cwe_id="CWE-521"
                             ))
                             break
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

@@ -24,7 +24,7 @@ class PortScanner(BaseScanner):
             try:
                 # Use wait_for for Python 3.10 compatibility
                 fut = asyncio.open_connection(ip, port)
-                reader, writer = await asyncio.wait_for(fut, timeout=1.0)
+                _, writer = await asyncio.wait_for(fut, timeout=1.0)
                 
                 writer.close()
                 await writer.wait_closed()

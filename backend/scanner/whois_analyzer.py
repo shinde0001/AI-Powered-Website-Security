@@ -24,11 +24,7 @@ class WHOISAnalyzerScanner(BaseScanner):
             return findings
 
         def _get_whois():
-            try:
-                # python-whois library call
-                return whois.whois(base_domain)
-            except Exception:
-                return None
+            return whois.whois(base_domain)
 
         try:
             domain_info = await asyncio.to_thread(_get_whois)
@@ -84,7 +80,7 @@ class WHOISAnalyzerScanner(BaseScanner):
                             status="Informational"
                         ))
                         
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
             
         return findings

@@ -37,6 +37,7 @@ class NucleiEngineScanner(BaseScanner):
 
     async def scan(self, url: str, hostname: str, ip: str) -> List[Finding]:
         if shutil.which(NUCLEI_BIN) is None:
+            self.mark_incomplete("nuclei is not installed")
             return [self._unavailable()]
         cmd = [
             NUCLEI_BIN, "-u", url, "-jsonl", "-silent", "-no-color",
@@ -50,7 +51,8 @@ class NucleiEngineScanner(BaseScanner):
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 limit=1024 * 1024,  # max size of one output line
             )
-        except Exception:
+        except Exception as exc:
+            self.mark_incomplete(exc)
             return [self._unavailable()]
 
         findings: List[Finding] = []
@@ -72,7 +74,7 @@ class NucleiEngineScanner(BaseScanner):
         try:
             await asyncio.wait_for(collect(), timeout=RUN_TIMEOUT)
         except asyncio.TimeoutError:
-            pass
+            self.mark_incomplete("stopped at the time limit")
         finally:
             if proc.returncode is None:
                 proc.kill()

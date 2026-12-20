@@ -69,7 +69,7 @@ def validate_url(url: str) -> str:
     # Check for IP-based URLs targeting private ranges
     try:
         ip = ipaddress.ip_address(hostname)
-        if _is_private_ip(ip):
+        if is_blocked_ip(ip):
             raise SSRFError("Scanning private or reserved IP addresses is not allowed.")
     except ValueError:
         # Not an IP — it's a hostname, which is fine
@@ -124,9 +124,6 @@ def is_blocked_ip(ip) -> bool:
     ):
         return True
     return any(ip in net for net in _EXTRA_BLOCKED_NETWORKS)
-
-
-_is_private_ip = is_blocked_ip
 
 
 def extract_hostname(url: str) -> str:

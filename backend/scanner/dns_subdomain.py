@@ -82,7 +82,9 @@ class DNSSubdomainScanner(BaseScanner):
                                 owasp_reference="Information Gathering",
                                 cwe_id=None
                             ))
-                            
-        except Exception:
-            pass
+                    else:
+                        self.mark_incomplete(f"crt.sh returned {resp.status}")
+
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

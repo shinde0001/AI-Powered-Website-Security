@@ -45,9 +45,9 @@ export default function ScanScopeSelector({ scope, onScopeChange, disabled }) {
             className={`scope-mode scope-mode-${s.mode}`}
             title={s.mode === 'passive'
               ? 'Only reads public headers, cookies and TLS. Safe for any site.'
-              : 'Sends test payloads and probes ports/paths. Requires proof that you own the site.'}
+              : 'Sends test payloads and probes ports/paths.'}
           >
-            {s.mode === 'passive' ? 'Passive · any site' : '🔒 Active · owner only'}
+            {s.mode === 'passive' ? 'Passive · any site' : 'Active'}
           </span>
         </button>
       ))}

@@ -1,11 +1,18 @@
-"""Comprehensive phone number OSINT — metadata, carrier intelligence, and risk analysis."""
+"""Phone number OSINT: number metadata, carrier data and links for a manual search.
+
+There is no free, reliable way to ask WhatsApp or Telegram whether a number is
+registered (their public pages look the same for every number), so this module
+does not claim to know.
+"""
 
 import os
+import urllib.parse
 
 import phonenumbers
 from phonenumbers import geocoder, carrier, timezone, phonenumberutil
 
 from api.schemas import Finding
+from scanner.osint.common import require_status
 from utils.safe_http import safe_session
 
 NUMVERIFY_KEY = os.environ.get("NUMVERIFY_API_KEY", "")
@@ -14,6 +21,8 @@ NUMVERIFY_KEY = os.environ.get("NUMVERIFY_API_KEY", "")
 class PhoneOSINTScanner:
     def __init__(self, phone_number: str):
         self.raw_number = phone_number
+        self.completed: list[str] = []
+        self.failed: list[str] = []
 
     async def run(self) -> list[Finding]:
         findings: list[Finding] = []
@@ -34,11 +43,15 @@ class PhoneOSINTScanner:
                 "None", "Verify the number is correct and includes the country code.",
             )]
 
+        self.completed.append("Phone Number Metadata")
+
         # Basic metadata from phonenumbers library
         country = geocoder.description_for_number(parsed, "en") or "Unknown"
+        country_full = geocoder.country_name_for_number(parsed, "en") or country
         network = carrier.name_for_number(parsed, "en") or "Unknown"
         tz_list = timezone.time_zones_for_number(parsed)
         num_type = phonenumberutil.number_type(parsed)
+        region = phonenumbers.region_code_for_number(parsed) or ""
 
         type_map = {
             phonenumbers.PhoneNumberType.MOBILE: "Mobile",
@@ -49,50 +62,61 @@ class PhoneOSINTScanner:
             phonenumbers.PhoneNumberType.VOIP: "VoIP",
             phonenumbers.PhoneNumberType.PERSONAL_NUMBER: "Personal Number",
             phonenumbers.PhoneNumberType.PAGER: "Pager",
+            phonenumbers.PhoneNumberType.UAN: "Universal Access Number",
+            phonenumbers.PhoneNumberType.SHARED_COST: "Shared Cost",
         }
         line_type = type_map.get(num_type, "Unknown")
 
         e164 = phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
         national = phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.NATIONAL)
         international = phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
+        rfc3966 = phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.RFC3966)
         country_code = f"+{parsed.country_code}"
 
-        # Build detailed metadata finding
+        # All number formats
+        digits_only = e164.replace("+", "")
+
+        # ===== 1. Complete metadata =====
         desc = (
             f"**Number Formats:**\n"
             f"- E.164: `{e164}`\n"
             f"- International: `{international}`\n"
-            f"- National: `{national}`\n\n"
-            f"**Country/Region:** {country}\n"
+            f"- National: `{national}`\n"
+            f"- RFC 3966: `{rfc3966}`\n"
+            f"- Digits only: `{digits_only}`\n\n"
+            f"**Country/Region:** {country_full} ({region})\n"
+            f"**Local Area:** {country}\n"
             f"**Country Code:** {country_code}\n"
             f"**Carrier/Network:** {network}\n"
             f"**Line Type:** {line_type}\n"
             f"**Timezone(s):** {', '.join(tz_list)}\n"
+            f"**Possible formats for search:** `{e164}`, `{international}`, `{national}`, `{digits_only}`\n"
         )
 
-        # Risk analysis based on line type
         risk_notes = []
         if line_type == "VoIP":
             risk_notes.append("VoIP numbers are often used for anonymous communications and are harder to trace")
         if line_type == "Mobile":
             risk_notes.append("Mobile numbers are vulnerable to SIM-swapping attacks")
-        if line_type == "Toll-Free" or line_type == "Premium Rate":
+        if line_type in ("Toll-Free", "Premium Rate"):
             risk_notes.append(f"{line_type} numbers may indicate a business or scam operation")
+        if line_type == "Landline":
+            risk_notes.append("Landline numbers often have a fixed physical location that can be mapped")
 
         if risk_notes:
             desc += "\n**Risk Notes:**\n" + "\n".join(f"- {r}" for r in risk_notes)
 
         findings.append(self._finding(
-            "medium",
+            "info",
             "Phone Number Metadata Extracted",
             desc,
-            "Carrier and timezone data enables SIM-swapping attacks and timed vishing (voice phishing) calls.",
+            "Carrier, timezone and location data enables SIM-swapping, vishing (voice phishing), and physical tracking.",
             "Don't link primary mobile numbers to public accounts. Use VoIP or secondary numbers for online registration.",
         ))
 
-        # SIM-swap risk assessment
+        # ===== 2. SIM-swap risk =====
         if line_type == "Mobile":
-            carrier_desc = f"**Carrier:** {network}\n**Type:** Mobile\n\n"
+            carrier_desc = f"**Carrier:** {network}\n**Type:** Mobile\n**Country:** {country_full}\n\n"
             carrier_desc += (
                 "Mobile numbers are the #1 target for **SIM-swapping attacks**. "
                 "Attackers call the carrier, impersonate the owner, and transfer the number to their SIM. "
@@ -101,78 +125,76 @@ class PhoneOSINTScanner:
                 "- Banking / financial services 2FA\n"
                 "- Email account recovery (Gmail, Outlook)\n"
                 "- Cryptocurrency exchange verification\n"
-                "- Social media account recovery"
+                "- Social media account recovery\n"
+                "- Cloud services (AWS, Azure, GCP)"
             )
             findings.append(self._finding(
-                "high",
+                "info",
                 "SIM-Swap Attack Risk",
                 carrier_desc,
                 "Attacker takes over the phone number, intercepts all SMS 2FA codes, and gains access to linked accounts.",
-                "1. Add a carrier PIN/password to your mobile account\n2. Switch to app-based 2FA (Google Authenticator, Authy) instead of SMS\n3. Remove phone number as recovery option where possible",
+                "1. Add a carrier PIN/password to your mobile account\n2. Switch to app-based 2FA (Google Authenticator, Authy) instead of SMS\n3. Remove phone number as recovery option where possible\n4. Use a separate prepaid number for sensitive accounts",
             ))
 
-        # NumVerify enrichment (if API key is set)
-        numverify_finding = await self._numverify_check(e164)
-        if numverify_finding:
-            findings.append(numverify_finding)
+        # ===== 3. NumVerify enrichment (only with an API key) =====
+        if NUMVERIFY_KEY:
+            try:
+                finding = await self._numverify_check(e164)
+                self.completed.append("NumVerify")
+                if finding:
+                    findings.append(finding)
+            except Exception as exc:
+                self.failed.append(f"NumVerify ({type(exc).__name__})")
 
-        # Caller ID / spam reputation check
-        spam_finding = await self._spam_reputation_check(e164)
-        if spam_finding:
-            findings.append(spam_finding)
-
+        # ===== 4. Links for a manual search =====
+        findings.append(self._search_links(e164, international, national, digits_only, region))
         return findings
 
+    # ---- Individual checks ----
+
     async def _numverify_check(self, e164: str) -> Finding | None:
-        if not NUMVERIFY_KEY:
-            return None
-        try:
-            async with safe_session() as session:
-                url = f"http://apilayer.net/api/validate?access_key={NUMVERIFY_KEY}&number={e164}"
-                async with session.get(url, timeout=8) as r:
-                    if r.status == 200:
-                        data = await r.json()
-                        if data.get("valid"):
-                            desc = (
-                                f"**Carrier:** {data.get('carrier', 'N/A')}\n"
-                                f"**Line Type:** {data.get('line_type', 'N/A')}\n"
-                                f"**Location:** {data.get('location', 'N/A')}\n"
-                                f"**Country:** {data.get('country_name', 'N/A')}"
-                            )
-                            return self._finding(
-                                "medium",
-                                "Enhanced Carrier Intelligence (NumVerify)",
-                                desc,
-                                "Detailed carrier data can be used for targeted social engineering.",
-                                "Consider using a VoIP number for public-facing registrations.",
-                            )
-        except Exception:
-            pass
+        async with safe_session() as session:
+            url = f"http://apilayer.net/api/validate?access_key={NUMVERIFY_KEY}&number={e164}"
+            async with session.get(url, timeout=8) as r:
+                require_status(r, 200)
+                data = await r.json()
+                if data.get("valid"):
+                    desc = (
+                        f"**Carrier:** {data.get('carrier', 'N/A')}\n"
+                        f"**Line Type:** {data.get('line_type', 'N/A')}\n"
+                        f"**Location:** {data.get('location', 'N/A')}\n"
+                        f"**Country:** {data.get('country_name', 'N/A')}\n"
+                        f"**Country Code:** {data.get('country_code', 'N/A')}\n"
+                        f"**International Format:** {data.get('international_format', 'N/A')}\n"
+                        f"**Local Format:** {data.get('local_format', 'N/A')}"
+                    )
+                    return self._finding(
+                        "medium",
+                        "Enhanced Carrier Intelligence (NumVerify)",
+                        desc,
+                        "Detailed carrier data can be used for targeted social engineering and SIM-swap attacks.",
+                        "Consider using a VoIP number for public-facing registrations.",
+                    )
         return None
 
-    async def _spam_reputation_check(self, e164: str) -> Finding | None:
-        """Check if the phone number appears in spam/scam databases."""
-        try:
-            async with safe_session() as session:
-                # Check nomorobo-style endpoint (public data)
-                url = f"https://www.ipqualityscore.com/api/json/phone/free/{e164}"
-                async with session.get(url, headers={"User-Agent": "ParthAI/1.0"}, timeout=8) as r:
-                    if r.status == 200:
-                        data = await r.json()
-                        if data.get("success") and data.get("fraud_score", 0) > 50:
-                            return self._finding(
-                                "high",
-                                "Phone Number Flagged as Suspicious",
-                                f"This number has a fraud score of **{data.get('fraud_score')}**/100.\n"
-                                f"**Active:** {data.get('active', 'Unknown')}\n"
-                                f"**Recent Abuse:** {data.get('recent_abuse', 'Unknown')}\n"
-                                f"**VOIP:** {data.get('VOIP', 'Unknown')}",
-                                "Numbers with high fraud scores are associated with spam, scams, or robocalls.",
-                                "If this is your number and it's flagged, contact your carrier to investigate. Consider getting a new number.",
-                            )
-        except Exception:
-            pass
-        return None
+    def _search_links(self, e164, international, national, digits, region) -> Finding:
+        """Links the user can open. These are not results: nothing was looked up."""
+        def google(query):
+            return "https://www.google.com/search?q=" + urllib.parse.quote(query)
+
+        any_format = f'"{e164}" OR "{international}" OR "{national}" OR "{digits}"'
+        return self._finding(
+            "info",
+            "Search Links (Not Checked Automatically)",
+            (
+                "These sites need a person or a login, so the tool did **not** check them:\n\n"
+                f"- [Google: all number formats]({google(any_format)})\n"
+                f"- [Google: PDF and spreadsheet files]({google(any_format + ' filetype:pdf OR filetype:xlsx OR filetype:csv')})\n"
+                f"- [Truecaller](https://www.truecaller.com/search/{region.lower()}/{digits})\n"
+                f"- [Sync.me](https://sync.me/search/?number={digits})"
+            ),
+            "None", "",
+        )
 
     def _finding(self, severity, title, description, impact, fix):
         return Finding(

@@ -31,6 +31,6 @@ class FileUploadScanner(BaseScanner):
                                 cwe_id="CWE-434"
                             ))
                             break
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

@@ -28,8 +28,8 @@ The scanner is built to be safe to run. **Passive** scans work on any public sit
 - [Scan Modes](#scan-modes)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
+  - [Troubleshooting](#troubleshooting)
 - [Configuration](#configuration)
-- [Ownership Verification](#ownership-verification)
 - [API Reference](#api-reference)
 - [Security Design](#security-design)
 - [Project Structure](#project-structure)
@@ -47,18 +47,17 @@ The scanner is built to be safe to run. **Passive** scans work on any public sit
 | **AI fix guides** | Gemini explains each finding and gives fix steps, best practices and references. Falls back to built-in guidance if AI is unavailable |
 | **Security score** | A 0–100 score with a transparent breakdown. Unconfirmed findings cost half the points of confirmed ones |
 | **Scan history & diff** | Every rescan shows new issues, fixed issues and the score change, plus a score-over-time chart |
-| **Email OSINT** | Enter an email and get a full digital footprint: username found on 25+ platforms (with profile data), email registered on 120+ services (holehe), multi-source breach intelligence, DNS security analysis (MX/SPF/DMARC), PGP key lookup, Google ecosystem exposure, and corporate infrastructure mapping — all visualized on an interactive intelligence graph |
-| **Phone OSINT** | Phone number metadata extraction, carrier intelligence, SIM-swap risk assessment, line type analysis, and optional NumVerify enrichment |
+| **Email OSINT** | Enter an email to see public data about it: Gravatar profile, the same username on 60+ platforms, registrations (holehe), known data breaches, GitHub commits, PGP keys and, for company domains, DNS, WHOIS and certificates. Sites that block the check are listed as "could not check", never as "not found" |
+| **Phone OSINT** | Number formats, country, carrier, line type and timezone, SIM-swap advice, optional NumVerify data, and links for a manual search |
 | **PDF reports** | Download a report of any scan |
-| **Ownership verification** | Active scans unlock only after a file or DNS-record check |
 
 ## Scan Modes
 
-| Mode | Checks | Type | Allowed on | What it does |
-|---|---|---|---|---|
-| ⚡ **Quick** | 5 | Passive | Any site | Reads headers, cookies, TLS, CSP and CORS, like a normal visitor |
-| 🔍 **Standard** | 16 | Active | Verified sites | Adds injection, open-redirect, port, DNS and email-security checks |
-| 🛡️ **Deep** | 38 | Active | Verified sites | Adds path discovery, CMS, auth, CSRF, misconfiguration checks and nuclei |
+| Mode | Checks | Type | What it does |
+|---|---|---|---|
+| ⚡ **Quick** | 5 | Passive | Reads headers, cookies, TLS, CSP and CORS, like a normal visitor |
+| 🔍 **Standard** | 16 | Active | Adds injection, open-redirect, port, DNS and email-security checks |
+| 🛡️ **Deep** | 38 | Active | Adds path discovery, CMS, auth, CSRF, misconfiguration checks and nuclei |
 
 Active checks are **non-destructive**. They never submit forms that change data (POST), never send write or delete requests, and are rate-limited.
 
@@ -72,20 +71,20 @@ flowchart LR
     S --> T[(Target website)]
     O --> N[nuclei engine<br/>optional]
     A --> G[Google Gemini<br/>fix guides]
-    A --> H[(SQLite<br/>history & verification)]
+    A --> H[(SQLite<br/>history)]
 ```
 
 - **Backend:** Python, FastAPI, `aiohttp`, `dnspython`, BeautifulSoup, `slowapi` for rate limiting
 - **Frontend:** React 19, Vite, custom CSS design system, `jsPDF` for reports
 - **AI:** `google-genai` SDK with the `gemini-flash-lite-latest` model
-- **Storage:** live results in memory; scan summaries and verified domains in SQLite
+- **Storage:** live results in memory; scan summaries in SQLite
 - **Delivery:** Docker Compose (nginx + backend) and GitHub Actions CI
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.10+ with the `venv` module (on Debian/Ubuntu: `sudo apt install python3-venv`)
 - Node.js 18+
 - A free [Gemini API key](https://aistudio.google.com/app/apikey) (optional, for AI fix guides)
 - [nuclei](https://github.com/projectdiscovery/nuclei) on your `PATH` (optional, for CVE detection)
@@ -116,6 +115,18 @@ python3 main.py
 
 Open **http://localhost:5173**. The API runs at http://localhost:8000.
 
+`main.py` uses the first Python that has the backend packages installed: `backend/venv`, then `backend/.venv`, then the Python you ran it with. It prints which one it chose. If none has them, it stops and tells you what to install.
+
+Press **Ctrl+C** once to stop both servers. If either server crashes, the launcher stops the other one too and exits with code 1, so you never end up with a dashboard that loads but cannot scan.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `ModuleNotFoundError: No module named 'fastapi'` | The venv has no packages. Run `backend/venv/bin/pip install -r backend/requirements.txt` |
+| `backend/venv/bin` has no `pip` | The venv was created without `python3-venv`. Install it, then `rm -rf backend/venv && python3 -m venv backend/venv` and install the requirements again |
+| `Port 5173 is in use` or `address already in use` on 8000 | An old run is still going. Find it with `ps -ef \| grep -E "main.py\|vite\|uvicorn"` and stop it with `kill <pid>` |
+
 ### Run with Docker
 
 ```bash
@@ -133,8 +144,6 @@ All settings are environment variables. Put them in `backend/.env` or set them i
 |---|---|---|
 | `GEMINI_API_KEY` | — | Gemini key for AI fix guides. Without it, built-in guidance is used |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | The only origin allowed by CORS |
-| `VERIFY_REQUIRED` | `1` | Require ownership verification for active scans. Set `0` **only** for local testing |
-| `VERIFY_SECRET` | auto-generated | Secret used to create verification tokens |
 | `HISTORY_ENABLED` | `1` | Save scan summaries for history and diffs |
 | `HISTORY_DB_PATH` | `backend/data/history.db` | Location of the SQLite database |
 | `MAX_BODY_BYTES` | `2097152` | Largest response body a scanner reads (2 MB) |
@@ -146,25 +155,6 @@ All settings are environment variables. Put them in `backend/.env` or set them i
 | `RELOAD` | `1` | Auto-reload the backend on code changes (development) |
 | `VITE_API_BASE_URL` | `http://localhost:8000/api` | Frontend build setting: where the API lives |
 
-## Ownership Verification
-
-Standard and Deep scans send test inputs, so they need proof that you control the site. When you start one, the dashboard shows a personal token. Publish it in **one** of two ways:
-
-**Option A: a file**
-```
-https://your-site.com/.well-known/parthai-verify.txt
-```
-containing only the token.
-
-**Option B: a DNS TXT record** on your domain
-```
-parthai-verify=<token>
-```
-
-Click **Verify & start scan**. Verification lasts **30 days**.
-
-Tokens are personal: each browser gets its own, so a verification only unlocks active scans for the person who published it, never for other users of the same server.
-
 ## API Reference
 
 | Method | Endpoint | Rate limit | Description |
@@ -172,8 +162,6 @@ Tokens are personal: each browser gets its own, so a verification only unlocks a
 | `POST` | `/api/scan` | 5/min | Start a scan: `{"url": "...", "scan_scope": "quick" \| "standard" \| "deep"}` |
 | `GET` | `/api/scan/{id}/results` | — | Scan status and results (kept for 1 hour) |
 | `GET` | `/api/history?url=...&scope=...` | 30/min | Score history for a site |
-| `POST` | `/api/verify/token` | 20/min | Get the verification token for a site |
-| `POST` | `/api/verify/check` | 10/min | Check the file or DNS record |
 | `POST` | `/api/solution` | 10/min | AI fix guide for one finding |
 | `GET` | `/api/scan/{id}/attack-paths` | 10/min | Chains the scan's findings into attack paths |
 | `GET` | `/api/health` | — | Service status |
@@ -183,7 +171,6 @@ Tokens are personal: each browser gets its own, so a verification only unlocks a
 The scanner makes requests to sites chosen by users, so it is built not to become an attack tool itself:
 
 - **SSRF protection.** Every HTTP request from the built-in scanners, including each redirect hop, is checked *after* DNS resolution. It connects only to public addresses. This blocks private, loopback, link-local and cloud-metadata addresses, DNS rebinding and IPv4-mapped IPv6 tricks.
-- **Ownership checks** before any active testing, tied to the browser that proved ownership.
 - **nuclei sandboxing.** nuclei runs as a separate program, so it is started with `-restrict-local-network-access` to keep it off private networks.
 - **Bounded resources.** Response bodies are capped at 2 MB, each scanner has a timeout, crawls are limited, and stored results expire.
 - **Hardened API and UI.** Strict CORS, per-IP rate limits, request-size limits, unguessable scan IDs, no internal error details in responses, and security headers on every response (CSP, anti-framing, nosniff) from both the API and nginx.
@@ -197,12 +184,12 @@ The scanner makes requests to sites chosen by users, so it is built not to becom
 │   ├── api/           # FastAPI routes and Pydantic schemas
 │   ├── middleware/    # Security headers, request limits, rate limiting
 │   ├── scanner/       # 38 scanners + orchestrator (osint/ for OSINT modes)
-│   ├── utils/         # SSRF-safe HTTP, crawler, history, verification
+│   ├── utils/         # SSRF-safe HTTP, crawler, history
 │   ├── tests/         # pytest suite
 │   └── main.py        # Backend entry point
 ├── frontend/
 │   └── src/
-│       ├── components/  # Dashboard UI (results, history, verification, …)
+│       ├── components/  # Dashboard UI (results, history, scan progress, …)
 │       ├── services/    # API client
 │       └── utils/       # PDF report, severity styles
 ├── docker-compose.yml
@@ -217,13 +204,13 @@ pip install pytest httpx
 python3 -m pytest tests
 ```
 
-The suite covers URL validation, SSRF blocking, scoring, history diffs, ownership verification, the crawler, nuclei parsing and memory limits. CI runs it, along with the frontend lint and build, on every push.
+The suite covers URL validation, SSRF blocking, scoring, history diffs, the crawler, nuclei parsing and memory limits. CI runs it, along with the frontend lint and build, on every push.
 
 ## Responsible Use
 
 > **Only scan websites you own or have written permission to test.**
 
-Quick scans are passive. Standard and Deep scans actively probe the target, and running them against systems you do not control may break laws and terms of service. The ownership check enforces this for active scans.
+Quick scans are passive. Standard and Deep scans actively probe the target, and running them against systems you do not control may break laws and terms of service.
 
 The dashboard also has hidden **email and phone OSINT** modes that look up public information. Use them only on identifiers you own or are authorised to investigate. Profiling people without consent may break privacy laws such as GDPR and India's DPDP Act.
 

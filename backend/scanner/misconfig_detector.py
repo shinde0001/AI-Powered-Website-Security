@@ -33,8 +33,8 @@ class MisconfigDetectorScanner(BaseScanner):
                                     cwe_id="CWE-1188",
                                     raw_data={"path": path}
                                 ))
-            except Exception:
-                pass
+            except Exception as exc:
+                self.mark_incomplete(exc)
 
         tasks = [check_page(p) for p in default_pages]
         await asyncio.gather(*tasks)

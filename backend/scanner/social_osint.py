@@ -18,6 +18,9 @@ class SocialOSINTScanner(BaseScanner):
         
         pages_to_scan = (await discover(url, max_pages=3)).pages
         
+        if not pages_to_scan:
+            self.mark_incomplete("no page could be loaded")
+
         emails_found = set()
         
         try:
@@ -44,11 +47,12 @@ class SocialOSINTScanner(BaseScanner):
                                     if "sentry" not in match_lower and "example" not in match_lower:
                                         emails_found.add(match_lower)
                                         
-                    except Exception:
+                    except Exception as exc:
+                        self.mark_incomplete(exc)
                         continue
                         
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
             
         if emails_found:
             email_list = ", ".join(list(emails_found)[:5]) # Show up to 5 emails

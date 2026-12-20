@@ -45,6 +45,6 @@ class CSPAnalyzerScanner(BaseScanner):
                             status="Confirmed",
                             raw_data={"csp_header": csp}
                         ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

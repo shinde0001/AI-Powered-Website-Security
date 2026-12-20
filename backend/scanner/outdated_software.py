@@ -32,6 +32,6 @@ class OutdatedSoftwareScanner(BaseScanner):
                                 cwe_id="CWE-200",
                                 raw_data={"generator": content}
                             ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

@@ -22,7 +22,10 @@ class RateLimitDetectorScanner(BaseScanner):
                 tasks = [fetch() for _ in range(15)]
                 results = await asyncio.gather(*tasks)
                 
-                if all(status in [200, 301, 302, 307, 308] for status in results if status != 0):
+                answered = [status for status in results if status != 0]
+                if not answered:
+                    self.mark_incomplete("no response")
+                elif all(status in [200, 301, 302, 307, 308] for status in answered):
                     findings.append(self._make_finding(
                         severity="info",
                         category="A04:2021 - Insecure Design",
@@ -37,6 +40,6 @@ class RateLimitDetectorScanner(BaseScanner):
                         confidence="Low",
                         raw_data={"requests_sent": 15, "responses": results}
                     ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

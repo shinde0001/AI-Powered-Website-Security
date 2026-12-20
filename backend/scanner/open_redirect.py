@@ -33,6 +33,6 @@ class OpenRedirectScanner(BaseScanner):
                                     raw_data={"parameter": param, "location": location}
                                 ))
                                 break # Stop after finding one
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

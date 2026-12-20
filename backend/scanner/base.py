@@ -11,6 +11,12 @@ class BaseScanner(ABC):
 
     name: str = "Unnamed Scanner"
     description: str = ""
+    # Set when a request or lookup failed, so "nothing found" is not reported
+    # as a pass. The orchestrator lists such scanners as "could not check".
+    incomplete: str = ""
+
+    def mark_incomplete(self, reason: Exception | str) -> None:
+        self.incomplete = reason if isinstance(reason, str) else type(reason).__name__
 
     @abstractmethod
     async def scan(self, url: str, hostname: str, ip: str) -> list[Finding]:

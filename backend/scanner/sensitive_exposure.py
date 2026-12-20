@@ -41,8 +41,8 @@ class SensitiveExposureScanner(BaseScanner):
                                     cwe_id="CWE-538",
                                     raw_data={"path": path}
                                 ))
-            except Exception:
-                pass
+            except Exception as exc:
+                self.mark_incomplete(exc)
 
         tasks = [check_path(path, desc) for path, desc in sensitive_paths.items()]
         await asyncio.gather(*tasks)

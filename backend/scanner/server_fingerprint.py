@@ -74,6 +74,6 @@ class ServerFingerprintScanner(BaseScanner):
                             cwe_id="CWE-200",
                             status="Informational"
                         ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

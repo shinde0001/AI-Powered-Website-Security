@@ -1,11 +1,11 @@
 /**
- * Severity level color and label mapping.
+ * Severity level label and CSS class mapping.
  */
 
 export const SEVERITY_CONFIG = {
-  critical: { label: 'Critical', color: 'var(--severity-critical)', className: 'severity-critical' },
-  high:     { label: 'High',     color: 'var(--severity-high)',     className: 'severity-high' },
-  medium:   { label: 'Medium',   color: 'var(--severity-medium)',   className: 'severity-medium' },
-  low:      { label: 'Low',      color: 'var(--severity-low)',      className: 'severity-low' },
-  info:     { label: 'Info',     color: 'var(--severity-info)',     className: 'severity-info' },
+  critical: { label: 'Critical', className: 'severity-critical' },
+  high:     { label: 'High', className: 'severity-high' },
+  medium:   { label: 'Medium', className: 'severity-medium' },
+  low:      { label: 'Low', className: 'severity-low' },
+  info:     { label: 'Info', className: 'severity-info' },
 };

@@ -129,58 +129,15 @@ def test_history_diff(tmp_path, monkeypatch):
     assert [h["score"] for h in history.get_history("ex.com", "quick")] == [70, 80]
 
 
-# --- ownership verification ---------------------------------------------------
+# --- active scans work without verification -----------------------------------
 
-A = "client-aaaaaaaaaaaaaaaa"
-B = "client-bbbbbbbbbbbbbbbb"
-
-@pytest.fixture
-def verify_db(tmp_path, monkeypatch):
-    from utils import history, verification
-    monkeypatch.setattr(history, "DB_PATH", tmp_path / "v.db")
-    monkeypatch.setattr(verification, "VERIFY_REQUIRED", True)
-    monkeypatch.delenv("VERIFY_SECRET", raising=False)
-    return verification
-
-
-def test_token_stable_and_per_host(verify_db):
-    v = verify_db
-    assert v.token_for("example.com", A) == v.token_for("EXAMPLE.com", A)
-    assert v.token_for("example.com", A) != v.token_for("other.com", A)
-    assert v.token_for("example.com", A) != v.token_for("example.com", B)  # per browser
-    assert v.instructions("example.com", A)["dns_value"].startswith("parthai-verify=")
-    assert not v.valid_client_id("short") and not v.valid_client_id("bad id with spaces!!")
-
-
-def test_verify_check_and_expiry(verify_db, monkeypatch):
-    from datetime import datetime, timedelta, timezone
-    v = verify_db
-
-    async def no(h, t): return False
-    async def yes(h, t): return t == v.token_for(h, A)
-
-    monkeypatch.setattr(v, "_check_file", no)
-    monkeypatch.setattr(v, "_check_dns", no)
-    assert asyncio.run(v.check("example.com", A)) == {"verified": False, "method": None}
-    assert not v.is_verified("example.com", A)
-
-    monkeypatch.setattr(v, "_check_dns", yes)
-    assert asyncio.run(v.check("example.com", A)) == {"verified": True, "method": "dns"}
-    assert v.is_verified("example.com", A)
-    assert not v.is_verified("example.com", B)  # another browser cannot reuse it
-    assert asyncio.run(v.check("example.com", B))["verified"] is False  # A's token does not match B
-
-    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
-    with v._connect() as conn:
-        conn.execute("UPDATE verified_clients SET verified_at=?", (old,))
-    assert not v.is_verified("example.com", A)
-
-
-def test_active_scan_requires_verification(verify_db, monkeypatch):
+def test_active_scan_no_verification_needed(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
+    from utils import history
     import api.routes as routes
     import main
 
+    monkeypatch.setattr(history, "DB_PATH", tmp_path / "h.db")
     monkeypatch.setattr(routes, "resolve_and_validate_ip", lambda h: "93.184.215.14")
     async def fake_task(*a, **k):
         return None
@@ -188,30 +145,17 @@ def test_active_scan_requires_verification(verify_db, monkeypatch):
     main.app.state.limiter.enabled = False
     client = TestClient(main.app)
 
-    owner, stranger = {"X-Client-Id": A}, {"X-Client-Id": B}
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=owner)
-    assert r.status_code == 403 and r.json()["error"] == "verification_required"
-
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "quick"})
-    assert r.status_code == 200
-
-    verify_db._mark_verified("example.com", A, "file")
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=owner)
-    assert r.status_code == 200
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"}, headers=stranger)
-    assert r.status_code == 403  # the owner's verification does not unlock it for others
-    r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": "deep"})
-    assert r.status_code == 403  # no client id at all
-
-    r = client.post("/api/verify/token", json={"url": "https://example.com"})
-    assert r.status_code == 400  # client id required
+    # All scan scopes should work without any verification
+    for scope in ("quick", "standard", "deep"):
+        r = client.post("/api/scan", json={"url": "https://example.com", "scan_scope": scope})
+        assert r.status_code == 200, f"{scope} scan should succeed without verification"
 
 
 # --- attack surface & nuclei parsing -----------------------------------------
 
 def test_injection_point_build():
     from utils.attack_surface import InjectionPoint
-    p = InjectionPoint("https://ex.com/s", "q", (("q", "1"), ("page", "2")), "link")
+    p = InjectionPoint("https://ex.com/s", "q", (("q", "1"), ("page", "2")))
     built = p.build("X")
     assert "q=X" in built and "page=2" in built
     assert p.original_value() == "1"
@@ -398,20 +342,6 @@ def test_email_intel_disposable():
     assert any("Disposable" in i for i in result.issues)
 
 
-def test_email_intel_free_provider():
-    from scanner.osint.email_intel import analyze_email
-    result = asyncio.run(analyze_email("user@gmail.com"))
-    assert result.is_free_provider is True
-    assert result.is_corporate is False
-
-
-def test_email_intel_corporate():
-    from scanner.osint.email_intel import analyze_email
-    result = asyncio.run(analyze_email("admin@customcorp.example"))
-    assert result.is_corporate is True
-    assert result.is_free_provider is False
-
-
 def test_account_checker_evaluates_github_api(monkeypatch):
     """GitHub API check extracts profile details when status is 200."""
     from scanner.osint import account_checker as ac
@@ -439,42 +369,17 @@ def test_account_checker_returns_none_on_404():
     assert hit is None
 
 
-def test_breach_report_deduplicates():
-    """BreachReport from the orchestrator deduplicates by name."""
-    from scanner.osint.breach_intel import BreachRecord, BreachReport
-    b1 = BreachRecord(name="LinkedIn", date="2012-05-05", source="A")
-    b2 = BreachRecord(name="linkedin", source="B")
-    # Simulate dedup logic used in check_breaches
-    all_breaches = {}
-    for b in [b1, b2]:
-        key = b.name.lower().strip()
-        if key not in all_breaches:
-            all_breaches[key] = b
-        else:
-            if not all_breaches[key].date and b.date:
-                all_breaches[key].date = b.date
-    assert len(all_breaches) == 1
-    assert all_breaches["linkedin"].date == "2012-05-05"
-
-
-def test_pgp_result_dataclass():
-    from scanner.osint.pgp_lookup import PGPResult
-    r = PGPResult(found=True, key_id="ABC123", server="keys.openpgp.org")
-    assert r.found is True
-    assert r.key_id == "ABC123"
-
-
 def test_email_orchestrator_builds_account_findings():
     """The orchestrator correctly formats account hits into findings."""
     from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
-    from scanner.osint.account_checker import AccountHit
+    from scanner.osint.account_checker import AccountHit, AccountReport
 
     orch = EmailOSINTOrchestrator("testuser@example.com")
     hits = [
         AccountHit("GitHub", "Developer", "https://github.com/testuser", {"repos": 5}),
         AccountHit("Reddit", "Social", "https://reddit.com/user/testuser", {}),
     ]
-    findings = orch._accounts_to_findings(hits)
+    findings = orch._accounts_to_findings(AccountReport(hits=hits))
     assert len(findings) == 1
     assert "2 Platforms" in findings[0].finding
     assert "GitHub" in findings[0].description
@@ -483,7 +388,113 @@ def test_email_orchestrator_builds_account_findings():
 
 def test_email_orchestrator_no_accounts():
     from scanner.email_osint_orchestrator import EmailOSINTOrchestrator
+    from scanner.osint.account_checker import AccountReport
     orch = EmailOSINTOrchestrator("nobody@example.com")
-    findings = orch._accounts_to_findings([])
+    findings = orch._accounts_to_findings(AccountReport())
     assert len(findings) == 1
     assert findings[0].severity == "info"
+
+
+# --- honest results: "could not check" is never "not found" or "pass" ---------
+
+class _Resp:
+    def __init__(self, status=200, body="", data=None):
+        self.status, self._body, self._data = status, body, data
+    async def text(self, **_): return self._body
+    async def json(self, **_): return self._data
+    async def __aenter__(self): return self
+    async def __aexit__(self, *_): return False
+
+
+def _session(answer):
+    class Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_): return False
+        def get(self, url, **_): return answer(url)
+    return lambda **_: Session()
+
+
+def test_account_checker_three_states(monkeypatch):
+    from scanner.osint import account_checker as ac
+    monkeypatch.setattr(ac, "PLATFORMS", [
+        (n, "Test", f"https://{n}.test/{{u}}", f"https://{n}.test/{{u}}", "status200")
+        for n in ("real", "missing", "blocked", "always200", "challenge")])
+
+    def answer(url):
+        if "real.test" in url: return _Resp(200 if url.endswith("/parth") else 404)
+        if "missing" in url: return _Resp(404)
+        if "blocked" in url: return _Resp(403)
+        if "challenge" in url: return _Resp(200, "<title>Client Challenge</title>")
+        return _Resp(200)
+    monkeypatch.setattr(ac, "safe_session", _session(answer))
+
+    report = asyncio.run(ac.check_accounts("parth"))
+    assert [h.platform for h in report.hits] == ["real"]
+    assert report.not_found == ["missing"]
+    assert report.unchecked == ["blocked", "always200", "challenge"]
+
+
+def test_breach_check_fails_loudly(monkeypatch):
+    from scanner.osint import breach_intel
+    from scanner.osint.common import CheckUnavailable
+    monkeypatch.setattr(breach_intel, "HIBP_API_KEY", "")
+    monkeypatch.setattr(breach_intel, "safe_session", _session(lambda url: _Resp(429)))
+    with pytest.raises(CheckUnavailable):
+        asyncio.run(breach_intel.check_breaches("a@example.com"))
+    monkeypatch.setattr(breach_intel, "safe_session", _session(lambda url: _Resp(404)))
+    assert asyncio.run(breach_intel.check_breaches("a@example.com")).breaches == []
+    # XposedOrNot answers 200 with null fields for an email it does not know
+    clean = _Resp(200, data={"Error": "Not found", "ExposedBreaches": None})
+    monkeypatch.setattr(breach_intel, "safe_session", _session(lambda url: clean))
+    assert asyncio.run(breach_intel.check_breaches("a@example.com")).breaches == []
+
+
+def test_phone_scan_makes_no_account_claims(monkeypatch):
+    from scanner.osint import phone_osint
+    from scanner.phone_osint_orchestrator import PhoneOSINTOrchestrator
+    monkeypatch.setattr(phone_osint, "NUMVERIFY_KEY", "")
+    result = asyncio.run(PhoneOSINTOrchestrator("+12025550123").run_scan())
+    titles = " ".join(f.finding for f in result.findings)
+    assert "WhatsApp" not in titles and "Telegram" not in titles
+    assert result.security_score is None
+    assert all(f.severity == "info" for f in result.findings)
+
+
+def test_email_scan_lists_failed_checks_and_has_no_score(monkeypatch):
+    import scanner.email_osint_orchestrator as eo
+    async def boom(*a, **k): raise eo.CheckUnavailable("HTTP 403")
+    for name in ("check_accounts", "check_breaches", "analyze_email", "check_pgp", "check_emailrep",
+                 "search_github_email", "check_wayback", "check_wayback_domain", "search_certs"):
+        monkeypatch.setattr(eo, name, boom)
+    monkeypatch.setattr(eo, "safe_session", _session(lambda url: _Resp(403)))
+    monkeypatch.setattr(eo.shutil, "which", lambda _: None)
+    result = asyncio.run(eo.EmailOSINTOrchestrator("a@gmail.com").run_scan())
+    assert result.scanners_completed == []
+    assert any("holehe is not installed" in f for f in result.scanners_failed)
+    assert "Data Breaches (HTTP 403)" in result.scanners_failed
+    assert result.security_score is None
+    assert not any("No Data Breaches" in f.finding for f in result.findings)
+
+
+def test_unreachable_site_is_not_a_pass(monkeypatch):
+    import scanner.orchestrator as orch
+    import scanner.http_headers as hh
+    def down(url): raise OSError("connection refused")
+    monkeypatch.setattr(hh, "safe_session", _session(down))
+    monkeypatch.setattr(orch, "QUICK_SCANNERS", ["http_headers"])
+    o = orch.ScanOrchestrator("https://example.com", "example.com", "93.184.215.14", orch.ScanScope.QUICK)
+    asyncio.run(o.run())
+    assert o.completed == [] and len(o.failed) == 1
+
+
+def test_crashed_scan_is_marked_failed(monkeypatch):
+    from datetime import datetime, timezone
+    import api.routes as routes
+    from api.schemas import ScanResultsResponse, ScanStatus
+    scan = ScanResultsResponse(scan_id="x", status="scanning", target_url="t", scan_scope="quick",
+                               started_at=datetime.now(timezone.utc))
+    monkeypatch.setattr(routes, "_active_scans", {"x": scan})
+    async def crash(): raise RuntimeError("secret detail")
+    asyncio.run(routes._run_guarded("x", crash()))
+    assert scan.status == ScanStatus.FAILED
+    assert scan.error and "secret" not in scan.error

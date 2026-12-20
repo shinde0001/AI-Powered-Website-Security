@@ -36,8 +36,8 @@ class AccessControlScanner(BaseScanner):
                                     status="Informational",
                                     raw_data={"path": path}
                                 ))
-            except Exception:
-                pass
+            except Exception as exc:
+                self.mark_incomplete(exc)
 
         tasks = [check_admin(path) for path in admin_paths]
         await asyncio.gather(*tasks)

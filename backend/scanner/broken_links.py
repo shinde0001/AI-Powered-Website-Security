@@ -44,6 +44,6 @@ class BrokenLinksScanner(BaseScanner):
                             
                     tasks = [check_link(t) for t in targets[:5]]
                     await asyncio.gather(*tasks)
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

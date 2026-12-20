@@ -31,6 +31,6 @@ class CSRFCheckerScanner(BaseScanner):
                                 raw_data={"cookie": name}
                             ))
                             break
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

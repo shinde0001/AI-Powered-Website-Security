@@ -104,15 +104,6 @@ export default function OSINTGraph({ results }) {
         addNode(`pgp-${i}`, 'PGP Key', 'crypto', 4, target, 'Has Key');
       }
 
-      // --- Google Ecosystem ---
-      if (finding.includes('Google') && finding.includes('Profiling')) {
-        const gid = `google-${i}`;
-        addNode(gid, 'Google Ecosystem', 'ecosystem', 5, target, 'Linked To');
-        ['Maps', 'Calendar', 'YouTube', 'Photos'].forEach(svc => {
-          addNode(`g-${svc}`, svc, 'service', 2, gid, '');
-        });
-      }
-
       // --- Corporate Infrastructure ---
       if (category === 'Corporate Exposure') {
         addNode(`corp-${i}`, 'Corporate Domain', 'corporate', 5, target, 'Works At');
@@ -127,8 +118,8 @@ export default function OSINTGraph({ results }) {
       }
 
       // --- Location ---
-      if (desc.includes('Location:') || desc.includes('Country/Location:')) {
-        const locMatch = desc.match(/(?:Country\/)?Location:\*?\*? ?([^\n*]+)/);
+      if (desc.includes('Location:')) {
+        const locMatch = desc.match(/Location:\*?\*? ?([^\n*]+)/);
         if (locMatch && locMatch[1]) {
           const loc = locMatch[1].trim();
           if (loc !== 'Unknown' && loc !== 'N/A') {
@@ -167,8 +158,6 @@ export default function OSINTGraph({ results }) {
       dns: '#4ecdc4',
       warning: '#ff6b6b',
       crypto: '#c77dff',
-      ecosystem: '#4361ee',
-      service: '#7209b7',
       corporate: '#3a86a7',
       carrier: '#48bfe3',
     };
@@ -182,7 +171,7 @@ export default function OSINTGraph({ results }) {
         {[
           ['#06d6a0', 'Target'], ['#ffd166', 'Accounts'], ['#ef476f', 'Breaches'],
           ['#a020f0', 'Identity'], ['#073b4c', 'Location'], ['#4ecdc4', 'DNS'],
-          ['#c77dff', 'Crypto'], ['#4361ee', 'Ecosystem'], ['#ff6b6b', 'Risk'],
+          ['#c77dff', 'Crypto'], ['#ff6b6b', 'Risk'],
         ].map(([color, label]) => (
           <span key={label} className="legend-item">
             <span className="legend-dot" style={{ backgroundColor: color }} />

@@ -1,5 +1,4 @@
 import ResultCard from './ResultCard';
-import OSINTGraph from './OSINTGraph';
 import AttackPaths from './AttackPaths';
 import { generatePDFReport } from '../utils/pdfGenerator';
 
@@ -9,6 +8,8 @@ export default function ResultsList({ results, onSolve }) {
   const failedScannerNames = new Set(results.findings.map(f => f.scanner_name));
   const passedScanners = results.scanners_completed.filter(s => !failedScannerNames.has(s));
   const failedScanners = results.scanners_completed.filter(s => failedScannerNames.has(s));
+
+  const uncheckedScanners = results.scanners_failed || [];
 
   const vulnerabilities = results.findings.filter(f => ['critical', 'high'].includes(f.severity.toLowerCase()));
   const hardening = results.findings.filter(f => ['medium', 'low'].includes(f.severity.toLowerCase()));
@@ -24,6 +25,12 @@ export default function ResultsList({ results, onSolve }) {
             <span className="score-max">/100</span>
           </div>
           
+          {uncheckedScanners.length > 0 && (
+            <p className="score-incomplete">
+              ⚠️ {uncheckedScanners.length} checks could not run, so the real score may be lower.
+            </p>
+          )}
+
           {results.score_breakdown && (
             <div className="score-breakdown">
               <details>
@@ -70,13 +77,7 @@ export default function ResultsList({ results, onSolve }) {
         </div>
       </div>
 
-      {results.scan_scope.includes('OSINT') && (
-        <OSINTGraph results={results} />
-      )}
-
-      {!results.scan_scope.includes('OSINT') && (
-        <AttackPaths results={results} />
-      )}
+      <AttackPaths results={results} />
 
       <div className="scan-summary-section glass">
         <h3>Scanner Execution Summary</h3>
@@ -95,6 +96,15 @@ export default function ResultsList({ results, onSolve }) {
               {failedScanners.map(s => <li key={s}>{s}</li>)}
             </ul>
           </div>
+          {uncheckedScanners.length > 0 && (
+            <div className="summary-list unchecked">
+              <h4>⚠️ Could not check ({uncheckedScanners.length})</h4>
+              <p className="summary-text" style={{ color: '#ffb347' }}>These did not finish, so they are not a pass:</p>
+              <ul>
+                {uncheckedScanners.map(s => <li key={s}>{s}</li>)}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 
@@ -102,7 +112,7 @@ export default function ResultsList({ results, onSolve }) {
         {results.findings.length === 0 ? (
           <div className="no-findings glass">
             <span className="success-icon">🎉</span>
-            <p>No issues detected by the automated scanners!</p>
+            <p>No issues detected by the checks that ran.</p>
           </div>
         ) : (
           <div className="findings-list">

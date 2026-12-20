@@ -51,7 +51,7 @@ class FaviconHashScanner(BaseScanner):
                                 cwe_id="CWE-200"
                             ))
                             
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
             
         return findings

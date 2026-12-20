@@ -28,6 +28,6 @@ class CORSCheckerScanner(BaseScanner):
                             cwe_id="CWE-942",
                             raw_data={"access_control_allow_origin": cors_origin}
                         ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

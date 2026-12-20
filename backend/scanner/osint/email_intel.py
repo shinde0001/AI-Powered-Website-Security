@@ -33,14 +33,11 @@ FREE_PROVIDERS = frozenset({
 class DnsIntel:
     mx_records: list[str] = field(default_factory=list)
     spf_record: str = ""
-    spf_pass: bool = False
     dmarc_record: str = ""
     dmarc_policy: str = ""
     is_disposable: bool = False
-    is_free_provider: bool = False
-    is_corporate: bool = False
-    domain_has_mail: bool = False
     issues: list[str] = field(default_factory=list)
+    unchecked: list[str] = field(default_factory=list)  # lookups that failed
 
 
 async def analyze_email(email: str) -> DnsIntel:
@@ -49,8 +46,6 @@ async def analyze_email(email: str) -> DnsIntel:
     intel = DnsIntel()
 
     intel.is_disposable = domain in DISPOSABLE_DOMAINS
-    intel.is_free_provider = domain in FREE_PROVIDERS
-    intel.is_corporate = not intel.is_free_provider and not intel.is_disposable
 
     # Run DNS lookups in parallel threads (dnspython is sync)
     mx_task = asyncio.to_thread(_resolve_mx, domain)
@@ -61,19 +56,23 @@ async def analyze_email(email: str) -> DnsIntel:
         mx_task, spf_task, dmarc_task, return_exceptions=True,
     )
 
-    if not isinstance(mx_result, Exception) and mx_result:
+    if isinstance(mx_result, Exception):
+        intel.unchecked.append("MX")
+    elif mx_result:
         intel.mx_records = mx_result
-        intel.domain_has_mail = True
     else:
         intel.issues.append("No MX records found — domain may not receive email")
 
-    if not isinstance(spf_result, Exception) and spf_result:
+    if isinstance(spf_result, Exception):
+        intel.unchecked.append("SPF")
+    elif spf_result:
         intel.spf_record = spf_result
-        intel.spf_pass = True
     else:
         intel.issues.append("No SPF record — domain is vulnerable to email spoofing")
 
-    if not isinstance(dmarc_result, Exception) and dmarc_result:
+    if isinstance(dmarc_result, Exception):
+        intel.unchecked.append("DMARC")
+    elif dmarc_result:
         intel.dmarc_record = dmarc_result[0]
         intel.dmarc_policy = dmarc_result[1]
         if intel.dmarc_policy == "none":
@@ -94,7 +93,7 @@ def _resolve_mx(domain: str) -> list[str]:
             [f"{r.preference} {r.exchange.to_text().rstrip('.')}" for r in answers],
             key=lambda x: int(x.split()[0]),
         )
-    except Exception:
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return []
 
 
@@ -105,7 +104,7 @@ def _resolve_spf(domain: str) -> str:
             txt = rdata.to_text().strip('"')
             if txt.lower().startswith("v=spf1"):
                 return txt
-    except Exception:
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         pass
     return ""
 
@@ -122,6 +121,6 @@ def _resolve_dmarc(domain: str) -> tuple[str, str]:
                     if part.lower().startswith("p="):
                         policy = part.split("=", 1)[1].strip().lower()
                 return txt, policy
-    except Exception:
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         pass
     return "", ""

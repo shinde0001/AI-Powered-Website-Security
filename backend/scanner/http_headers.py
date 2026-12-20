@@ -51,6 +51,6 @@ class HTTPHeadersScanner(BaseScanner):
                             status="Confirmed"
                         ))
                         
-        except Exception:
-            pass # Graceful degradation
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

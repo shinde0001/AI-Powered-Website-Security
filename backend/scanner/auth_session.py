@@ -26,6 +26,6 @@ class AuthSessionScanner(BaseScanner):
                                 owasp_reference="A07:2021 - Identification and Authentication Failures",
                                 cwe_id="CWE-522"
                             ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

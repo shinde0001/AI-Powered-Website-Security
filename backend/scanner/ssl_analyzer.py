@@ -88,7 +88,7 @@ class SSLAnalyzerScanner(BaseScanner):
                 owasp_reference="A02:2021 - Cryptographic Failures",
                 cwe_id="CWE-295"
             ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
             
         return findings

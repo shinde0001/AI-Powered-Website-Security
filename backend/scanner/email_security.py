@@ -19,6 +19,7 @@ class EmailSecurityScanner(BaseScanner):
             
         # Check SPF
         has_spf = False
+        spf_checked = True
         try:
             answers = await dns.asyncresolver.resolve(base_domain, 'TXT')
             for rdata in answers:
@@ -40,10 +41,13 @@ class EmailSecurityScanner(BaseScanner):
                             confidence="High"
                         ))
                     break
-        except Exception:
-            pass
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            pass  # the record really does not exist
+        except Exception as exc:
+            spf_checked = False
+            self.mark_incomplete(exc)
             
-        if not has_spf:
+        if spf_checked and not has_spf:
             findings.append(self._make_finding(
                 severity="info",
                 category="A05:2021 - Security Misconfiguration",
@@ -61,6 +65,7 @@ class EmailSecurityScanner(BaseScanner):
         # Check DMARC
         dmarc_domain = f"_dmarc.{base_domain}"
         has_dmarc = False
+        dmarc_checked = True
         try:
             answers = await dns.asyncresolver.resolve(dmarc_domain, 'TXT')
             for rdata in answers:
@@ -82,10 +87,13 @@ class EmailSecurityScanner(BaseScanner):
                             confidence="High"
                         ))
                     break
-        except Exception:
-            pass
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+            pass  # the record really does not exist
+        except Exception as exc:
+            dmarc_checked = False
+            self.mark_incomplete(exc)
             
-        if not has_dmarc:
+        if dmarc_checked and not has_dmarc:
             findings.append(self._make_finding(
                 severity="info",
                 category="A05:2021 - Security Misconfiguration",

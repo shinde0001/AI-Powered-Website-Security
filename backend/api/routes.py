@@ -18,12 +18,8 @@ from api.schemas import (
     AttackPathsResponse,
     Finding,
     HistoryEntry,
-    VerifyInstructions,
-    VerifyRequest,
-    VerifyResult,
-    ScanScope,
 )
-from utils import history, verification
+from utils import history
 from middleware.rate_limiter import limiter
 from utils.validators import SSRFError, ValidationError, validate_url, extract_hostname, resolve_and_validate_ip
 from scanner.orchestrator import SCANNER_REGISTRY, ScanOrchestrator
@@ -88,6 +84,19 @@ def cleanup_old_scans():
         for _, k in finished[: len(_active_scans) - MAX_STORED_SCANS + 1]:
             del _active_scans[k]
 
+async def _run_guarded(scan_id: str, task):
+    """Run a scan and mark it failed if it crashes, so the page never waits forever."""
+    try:
+        await task
+    except Exception as exc:
+        print(f"[scan] {scan_id} crashed: {type(exc).__name__}: {exc}")
+        scan = _active_scans.get(scan_id)
+        if scan:
+            scan.error = "The scan stopped because of an internal error. Please try again."
+            scan.completed_at = datetime.now(timezone.utc)
+            scan.status = ScanStatus.FAILED
+
+
 async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     scan = _active_scans.get(scan_id)
     if not scan:
@@ -100,14 +109,18 @@ async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
     
     end_time = datetime.now(timezone.utc)
     
-    scan.status = ScanStatus.COMPLETED
     scan.completed_at = end_time
     scan.duration_seconds = (end_time - start_time).total_seconds()
     scan.findings = orchestrator.findings
     scan.total_findings = len(orchestrator.findings)
     scan.scanners_completed = orchestrator.completed
     scan.scanners_failed = orchestrator.failed
-    scan.scanners_skipped = orchestrator.skipped
+
+    if not orchestrator.completed:
+        scan.error = "None of the checks could run. The website may be down or blocking this scanner."
+        scan.status = ScanStatus.FAILED
+        return
+
     score, breakdown = calculate_security_score(orchestrator.findings)
     scan.security_score = score
     scan.score_breakdown = breakdown
@@ -120,6 +133,8 @@ async def run_scan_task(scan_id: str, url: str, hostname: str, ip: str, scope):
         )
     except Exception as exc:  # history must never break a scan
         print(f"[history] could not save scan: {exc}")
+
+    scan.status = ScanStatus.COMPLETED  # last, so the page never reads a half-filled result
 
 
 @router.post("/scan/email", response_model=ScanResponse)
@@ -148,16 +163,16 @@ async def start_email_osint(request: Request, body: ScanRequest, background_task
         orchestrator = EmailOSINTOrchestrator(email)
         result = await orchestrator.run_scan()
         
-        scan.status = ScanStatus.COMPLETED
         scan.completed_at = result.completed_at
         scan.duration_seconds = result.duration_seconds
         scan.findings = result.findings
         scan.total_findings = result.total_findings
         scan.security_score = result.security_score
-        scan.score_breakdown = getattr(result, 'score_breakdown', {})
         scan.scanners_completed = result.scanners_completed
+        scan.scanners_failed = result.scanners_failed
+        scan.status = ScanStatus.COMPLETED
         
-    background_tasks.add_task(run_email_osint_task, scan_id, body.url.strip())
+    background_tasks.add_task(_run_guarded, scan_id, run_email_osint_task(scan_id, body.url.strip()))
     
     return ScanResponse(
         scan_id=scan_id,
@@ -193,16 +208,16 @@ async def start_phone_osint(request: Request, body: ScanRequest, background_task
         orchestrator = PhoneOSINTOrchestrator(phone)
         result = await orchestrator.run_scan()
         
-        scan.status = ScanStatus.COMPLETED
         scan.completed_at = result.completed_at
         scan.duration_seconds = result.duration_seconds
         scan.findings = result.findings
         scan.total_findings = result.total_findings
         scan.security_score = result.security_score
-        scan.score_breakdown = getattr(result, 'score_breakdown', {})
         scan.scanners_completed = result.scanners_completed
+        scan.scanners_failed = result.scanners_failed
+        scan.status = ScanStatus.COMPLETED
         
-    background_tasks.add_task(run_phone_osint_task, scan_id, body.url.strip())
+    background_tasks.add_task(_run_guarded, scan_id, run_phone_osint_task(scan_id, body.url.strip()))
     
     return ScanResponse(
         scan_id=scan_id,
@@ -233,16 +248,6 @@ async def start_scan(request: Request, body: ScanRequest, background_tasks: Back
             content=ErrorResponse(error="Blocked", detail=str(exc)).model_dump(),
         )
 
-    client_id = request.headers.get("X-Client-Id")
-    if body.scan_scope != ScanScope.QUICK and not await asyncio.to_thread(verification.is_verified, hostname, client_id):
-        return JSONResponse(
-            status_code=403,
-            content=ErrorResponse(
-                error="verification_required",
-                detail=f"{body.scan_scope.value.title()} scans send test payloads, so they need proof that you own {hostname}.",
-            ).model_dump(),
-        )
-
     scan_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
 
@@ -256,7 +261,9 @@ async def start_scan(request: Request, body: ScanRequest, background_tasks: Back
     _active_scans[scan_id] = scan_result
 
     # Start orchestrator in the background
-    background_tasks.add_task(run_scan_task, scan_id, validated_url, hostname, pinned_ip, body.scan_scope)
+    background_tasks.add_task(
+        _run_guarded, scan_id, run_scan_task(scan_id, validated_url, hostname, pinned_ip, body.scan_scope)
+    )
 
     return ScanResponse(
         scan_id=scan_id,
@@ -306,40 +313,6 @@ async def get_scan_history(request: Request, url: str, scope: str | None = None)
     except (ValidationError, SSRFError) as exc:
         return JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
     return await asyncio.to_thread(history.get_history, hostname, scope)
-
-
-def _verify_args_or_error(request: Request, url: str):
-    client_id = request.headers.get("X-Client-Id")
-    if not verification.valid_client_id(client_id):
-        return None, None, JSONResponse(status_code=400, content=ErrorResponse(
-            error="Missing client id", detail="Send a random X-Client-Id header (16-64 letters, digits or dashes).").model_dump())
-    try:
-        return extract_hostname(validate_url(url)), client_id, None
-    except (ValidationError, SSRFError) as exc:
-        return None, None, JSONResponse(status_code=400, content=ErrorResponse(error="Invalid URL", detail=str(exc)).model_dump())
-
-
-@router.post("/verify/token", response_model=VerifyInstructions)
-@limiter.limit("20/minute")
-async def get_verify_token(request: Request, body: VerifyRequest):
-    """Get the token a site owner must publish to unlock active scans."""
-    hostname, client_id, err = _verify_args_or_error(request, body.url)
-    if err:
-        return err
-    info = await asyncio.to_thread(verification.instructions, hostname, client_id)
-    info["verified"] = await asyncio.to_thread(verification.is_verified, hostname, client_id)
-    return info
-
-
-@router.post("/verify/check", response_model=VerifyResult)
-@limiter.limit("10/minute")
-async def check_verification(request: Request, body: VerifyRequest):
-    """Look for the token via the .well-known file or a DNS TXT record."""
-    hostname, client_id, err = _verify_args_or_error(request, body.url)
-    if err:
-        return err
-    result = await verification.check(hostname, client_id)
-    return VerifyResult(hostname=hostname, **result)
 
 
 @router.post("/solution", response_model=SolutionResponse)

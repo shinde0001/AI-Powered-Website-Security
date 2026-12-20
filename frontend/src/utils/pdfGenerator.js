@@ -23,7 +23,10 @@ export const generatePDFReport = (results) => {
   else if (results.security_score >= 70) scoreColor = [255, 193, 7]; // Warning yellow
   
   doc.setTextColor(scoreColor[0], scoreColor[1], scoreColor[2]);
-  doc.text(`Overall Security Score: ${results.security_score}/100`, 14, 54);
+  doc.text(
+    results.security_score == null ? 'Overall Security Score: not available' : `Overall Security Score: ${results.security_score}/100`,
+    14, 54,
+  );
 
   // Stats
   doc.setFontSize(12);
@@ -49,7 +52,16 @@ export const generatePDFReport = (results) => {
     confidence: ""
   }));
   
-  const allTableData = [...sortedFindings, ...passedFindings];
+  const uncheckedFindings = (results.scanners_failed || []).map(scanner => ({
+    severity: "unchecked",
+    category: "Could Not Check",
+    finding: "This check did not finish. It is not a pass.",
+    scanner_name: scanner,
+    status: "",
+    confidence: ""
+  }));
+
+  const allTableData = [...sortedFindings, ...uncheckedFindings, ...passedFindings];
 
   // Adjust table text for checks
   doc.text(`Total Security Checks Displayed: ${allTableData.length}`, 14, 74);

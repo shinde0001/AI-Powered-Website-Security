@@ -96,7 +96,6 @@ class ScanOrchestrator:
         self.findings: List[Finding] = []
         self.completed: List[str] = []
         self.failed: List[str] = []
-        self.skipped: List[str] = []
         
     async def run(self):
         if self.scope == ScanScope.QUICK:
@@ -106,14 +105,6 @@ class ScanOrchestrator:
         else:
             scanner_ids = DEEP_SCANNERS
             
-        # Filter to only implemented scanners for now
-        active_scanners = []
-        for sid in scanner_ids:
-            if sid in SCANNER_REGISTRY:
-                active_scanners.append(sid)
-            else:
-                self.skipped.append(sid)
-        
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_SCANNERS)
         
         async def run_scanner(scanner_id: str):
@@ -127,11 +118,14 @@ class ScanOrchestrator:
                         timeout=getattr(scanner_instance, "timeout", SCANNER_TIMEOUT_SECONDS)
                     )
                     self.findings.extend(results)
-                    self.completed.append(scanner_instance.name)
+                    if scanner_instance.incomplete:
+                        self.failed.append(f"{scanner_instance.name} ({scanner_instance.incomplete})")
+                    else:
+                        self.completed.append(scanner_instance.name)
                 except asyncio.TimeoutError:
                     self.failed.append(f"{scanner_instance.name} (Timeout)")
                 except Exception as e:
                     self.failed.append(f"{scanner_instance.name} (Error: {type(e).__name__})")
                     
-        tasks = [run_scanner(sid) for sid in active_scanners]
+        tasks = [run_scanner(sid) for sid in scanner_ids]
         await asyncio.gather(*tasks, return_exceptions=True)

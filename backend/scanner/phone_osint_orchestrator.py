@@ -23,9 +23,8 @@ class PhoneOSINTOrchestrator:
             completed_at=completed_at,
             duration_seconds=(completed_at - self.started_at).total_seconds(),
             total_findings=len(findings),
-            security_score=100 - (len(findings) * 5),
+            security_score=None,  # number metadata says nothing about exposure
             findings=findings,
-            scanners_completed=["Phone Number Reconnaissance"],
-            scanners_failed=[],
-            scanners_skipped=[]
+            scanners_completed=scanner.completed,
+            scanners_failed=scanner.failed
         )

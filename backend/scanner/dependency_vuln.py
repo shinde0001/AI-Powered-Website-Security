@@ -30,6 +30,6 @@ class DependencyVulnScanner(BaseScanner):
                             cwe_id="CWE-1104",
                             raw_data={"library": "jQuery", "version": version}
                         ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

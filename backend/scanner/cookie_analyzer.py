@@ -35,6 +35,6 @@ class CookieAnalyzerScanner(BaseScanner):
                                 status="Potential",
                                 raw_data={"cookie_name": cookie_name, "issues": issues}
                             ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

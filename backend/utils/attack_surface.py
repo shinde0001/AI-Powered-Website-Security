@@ -26,7 +26,6 @@ class InjectionPoint:
     url: str                    # endpoint without query string
     param: str                  # parameter to inject into
     params: tuple = ()          # all (name, value) pairs sent with the request
-    source: str = "link"        # link | form | guess
 
     def build(self, value: str) -> str:
         """Full URL with `value` placed in this point's parameter."""
@@ -80,7 +79,7 @@ async def _crawl(base_url: str, max_pages: int, max_points: int) -> Surface:
     seen_points: set[tuple[str, str]] = set()
     queue, visited = [base_url], set()
 
-    def add_point(url: str, pairs: list, source: str):
+    def add_point(url: str, pairs: list):
         endpoint = _strip(url)
         for name, _ in pairs:
             if len(surface.points) >= max_points:
@@ -88,7 +87,7 @@ async def _crawl(base_url: str, max_pages: int, max_points: int) -> Surface:
             if (endpoint, name) in seen_points or not name:
                 continue
             seen_points.add((endpoint, name))
-            surface.points.append(InjectionPoint(endpoint, name, tuple(pairs), source))
+            surface.points.append(InjectionPoint(endpoint, name, tuple(pairs)))
 
     async with safe_session(headers=UA) as session:
         while queue and len(visited) < max_pages:
@@ -112,7 +111,7 @@ async def _crawl(base_url: str, max_pages: int, max_points: int) -> Surface:
                 if p.netloc != host or p.scheme not in ("http", "https") or p.path.lower().endswith(SKIP_EXT):
                     continue
                 if p.query:
-                    add_point(full, parse_qsl(p.query, keep_blank_values=True), "link")
+                    add_point(full, parse_qsl(p.query, keep_blank_values=True))
                 if full not in visited and full not in queue:
                     queue.append(full)
 
@@ -129,9 +128,9 @@ async def _crawl(base_url: str, max_pages: int, max_points: int) -> Surface:
                         continue
                     pairs.append((name, field_.get("value") or "test"))
                 if pairs:
-                    add_point(action, pairs, "form")
+                    add_point(action, pairs)
 
     if not surface.points:  # nothing discovered: fall back to common parameter names
         for name in DEFAULT_PARAMS:
-            surface.points.append(InjectionPoint(_strip(base_url), name, ((name, "1"),), "guess"))
+            surface.points.append(InjectionPoint(_strip(base_url), name, ((name, "1"),)))
     return surface

@@ -24,7 +24,6 @@
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --text-accent: #06d6a0;
 
   /* Accents */
   --accent-cyan: #06d6a0;
@@ -62,7 +61,6 @@
   /* Shadows */
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
   --shadow-glow: 0 0 20px rgba(6, 214, 160, 0.15);
-  --shadow-glow-strong: 0 0 40px rgba(6, 214, 160, 0.25);
 
   /* Transitions */
   --transition-fast: 150ms ease;
@@ -265,11 +263,6 @@ body::before {
   to { transform: rotate(360deg); }
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
 .animate-fade-in {
   animation: fade-in var(--transition-slow) ease forwards;
 }
@@ -288,7 +281,6 @@ body::before {
 .finding-confidence {
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--accent-primary);
   background: rgba(0, 240, 255, 0.1);
   padding: 0.2rem 0.5rem;
   border-radius: 4px;

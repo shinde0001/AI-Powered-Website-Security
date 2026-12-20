@@ -70,6 +70,6 @@ class WAFDetectorScanner(BaseScanner):
                             status="Needs Verification"
                         ))
 
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings

@@ -41,7 +41,8 @@ class SQLiDetectorScanner(BaseScanner):
                 try:
                     async with session.get(test_url, timeout=10) as resp:
                         body = await resp.text(errors="ignore")
-                except Exception:
+                except Exception as exc:
+                    self.mark_incomplete(exc)
                     continue
                 match = SQL_ERRORS.search(body)
                 if not match:

@@ -44,6 +44,6 @@ class HTTPMethodsScanner(BaseScanner):
                                     owasp_reference="A05:2021 - Security Misconfiguration",
                                     cwe_id="CWE-693"
                                 ))
-        except Exception:
-            pass
+        except Exception as exc:
+            self.mark_incomplete(exc)
         return findings
